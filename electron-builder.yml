@@ -14,7 +14,7 @@ asarUnpack:
 artifactName: PulseDesk-${version}-${os}-${arch}.${ext}
 linux:
   maintainer: PulseDesk <pulsedesk@users.noreply.github.com>
-  icon: build/icon.png
+  icon: build/icons
   target:
     - AppImage
     - deb
