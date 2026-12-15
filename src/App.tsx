@@ -4,7 +4,6 @@ import {
   BarChart3,
   FileText,
   Menu,
-  Monitor,
   Pause,
   Play,
   Settings,
@@ -38,7 +37,6 @@ import { DailyNotePanel } from './components/DailyNotePanel';
 import { AnalyticsView } from './components/AnalyticsView';
 import { NotesArchiveView } from './components/NotesArchiveView';
 import { SettingsDesktopView } from './components/SettingsDesktopView';
-import { TrayPopover } from './components/TrayPopover';
 
 export default function App() {
   const [todayKey] = useState<string>(() => getTodayDateKey());
@@ -61,7 +59,6 @@ export default function App() {
     useState<HeatmapPeriod>('rolling-12m');
   const [loading, setLoading] = useState(true);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [trayOpen, setTrayOpen] = useState(false);
 
   const language = settings.language ?? 'vi';
   const t = getTranslations(language);
@@ -379,20 +376,6 @@ export default function App() {
           <div className="flex items-center gap-2.5 shrink-0">
             <button
               type="button"
-              onClick={() => setTrayOpen((prev) => !prev)}
-              aria-expanded={trayOpen}
-              aria-label={t.header.trayButton}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium bg-[#222222] text-[#d4d4d4] border border-[#333333] hover:bg-[#2a2a2a] hover:text-[#f2f2f2] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Monitor
-                className="w-3.5 h-3.5 text-[#28c244]"
-                aria-hidden="true"
-              />
-              <span className="hidden sm:inline">{t.header.trayButton}</span>
-            </button>
-
-            <button
-              type="button"
               onClick={() => {
                 setSelectedDate(todayKey);
                 setSelectedNoteId(todayKey);
@@ -406,24 +389,6 @@ export default function App() {
             </button>
           </div>
         </header>
-
-        {/* System Tray Popover */}
-        <TrayPopover
-          open={trayOpen}
-          onClose={() => setTrayOpen(false)}
-          todayActivity={todayActivity}
-          trackerState={tracker.trackerState}
-          secondsSinceInput={tracker.secondsSinceInput}
-          idleThresholdSeconds={settings.idleThresholdSeconds}
-          language={language}
-          onTogglePause={tracker.togglePause}
-          onMarkAwayNow={tracker.markAwayNow}
-          onOpenTodayNote={() => {
-            setSelectedDate(todayKey);
-            setSelectedNoteId(todayKey);
-            setSection('notes');
-          }}
-        />
 
         {/* Workspace Viewport */}
         <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 py-6">

@@ -16,7 +16,6 @@ export interface TranslationBundle {
     closeMenuAria: string;
   };
   header: {
-    trayButton: string;
     todayNoteFull: string;
     todayNoteShort: string;
   };
@@ -165,21 +164,6 @@ export interface TranslationBundle {
     clicksStat: string;
     movesStat: string;
   };
-  tray: {
-    dialogAria: string;
-    title: string;
-    stateActive: string;
-    stateIdle: string;
-    statePaused: string;
-    closeAria: string;
-    activeToday: string;
-    idleLabel: string;
-    waitLabel: string;
-    pause: string;
-    resume: string;
-    awayNow: string;
-    openTodayNote: string;
-  };
   settings: {
     heading: string;
     subtitle: string;
@@ -236,7 +220,6 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
       closeMenuAria: 'Đóng thanh điều hướng',
     },
     header: {
-      trayButton: 'Khay ứng dụng',
       todayNoteFull: 'Ghi chú hôm nay',
       todayNoteShort: 'Ghi chú',
     },
@@ -386,21 +369,6 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
       clicksStat: 'Click:',
       movesStat: 'Di chuột:',
     },
-    tray: {
-      dialogAria: 'Khay hệ thống PulseDesk',
-      title: 'Biểu tượng khay hệ thống',
-      stateActive: 'Đang ghi nhận hoạt động',
-      stateIdle: 'Phát hiện không có người dùng',
-      statePaused: 'Đang tạm dừng theo dõi',
-      closeAria: 'Đóng cửa sổ khay hệ thống',
-      activeToday: 'Hoạt động hôm nay',
-      idleLabel: 'Rảnh:',
-      waitLabel: 'Chờ:',
-      pause: 'Tạm dừng',
-      resume: 'Tiếp tục',
-      awayNow: 'Rời máy ngay',
-      openTodayNote: 'Mở nhanh ghi chú hôm nay (.txt)',
-    },
     settings: {
       heading: 'Cài đặt',
       subtitle: 'Tùy chỉnh ngôn ngữ, ngưỡng phát hiện nhàn rỗi, mục tiêu ngày và vị trí lưu tệp trên máy.',
@@ -455,7 +423,6 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
       closeMenuAria: 'Close navigation menu',
     },
     header: {
-      trayButton: 'System Tray',
       todayNoteFull: "Today's Note",
       todayNoteShort: 'Notes',
     },
@@ -604,21 +571,6 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
       keysStat: 'Keys:',
       clicksStat: 'Clicks:',
       movesStat: 'Moves:',
-    },
-    tray: {
-      dialogAria: 'PulseDesk System Tray',
-      title: 'System Tray Menu',
-      stateActive: 'Tracking active usage',
-      stateIdle: 'User away / idle detected',
-      statePaused: 'Tracking paused',
-      closeAria: 'Close system tray popover',
-      activeToday: 'Active Today',
-      idleLabel: 'Idle:',
-      waitLabel: 'Quiet:',
-      pause: 'Pause',
-      resume: 'Resume',
-      awayNow: 'Mark Away',
-      openTodayNote: "Open Today's Note (.txt)",
     },
     settings: {
       heading: 'Settings',
