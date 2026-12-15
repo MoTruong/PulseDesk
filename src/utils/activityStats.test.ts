@@ -15,6 +15,7 @@ import {
   formatDuration,
   formatTooltipDate,
   getActivityLevel,
+  getAnalyticsStartDateKey,
   isValidDateKey,
   isValidNoteId,
   shiftDateKey,
@@ -203,4 +204,68 @@ test('formatDuration and bilingual formatters support Vietnamese and English cle
     enWeekdays.map((w) => w.label),
     ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
   );
+});
+
+test('getAnalyticsStartDateKey aligns 12m summary, hourly, and weekday profiles with computeRangeSeries', () => {
+  assert.equal(getAnalyticsStartDateKey('7d', '2026-12-15'), '2026-12-09');
+  assert.equal(getAnalyticsStartDateKey('30d', '2026-12-15'), '2026-11-16');
+
+  for (const todayKey of ['2026-12-15', '2026-01-05']) {
+    const startKey = getAnalyticsStartDateKey('12m', todayKey);
+    const beforeWindow = shiftDateKey(startKey, -1);
+    const earlierInOld365 = shiftDateKey(todayKey, -360);
+    const futureDay = shiftDateKey(todayKey, 1);
+
+    const hourlyInWindow = Array.from({ length: 24 }, () => 0);
+    hourlyInWindow[9] = 1200;
+    const hourlyOutsideWindow = Array.from({ length: 24 }, () => 0);
+    hourlyOutsideWindow[9] = 5000;
+
+    const map: ActivityMap = {
+      [beforeWindow]: {
+        ...createEmptyDayActivity(beforeWindow),
+        activeSeconds: 5000,
+        hourlyActive: hourlyOutsideWindow,
+      },
+      [earlierInOld365]: {
+        ...createEmptyDayActivity(earlierInOld365),
+        activeSeconds: 4000,
+        hourlyActive: hourlyOutsideWindow,
+      },
+      [startKey]: {
+        ...createEmptyDayActivity(startKey),
+        activeSeconds: 1800,
+        hourlyActive: hourlyInWindow,
+      },
+      [shiftDateKey(todayKey, -40)]: {
+        ...createEmptyDayActivity(shiftDateKey(todayKey, -40)),
+        activeSeconds: 3600,
+        hourlyActive: hourlyInWindow,
+      },
+      [todayKey]: {
+        ...createEmptyDayActivity(todayKey),
+        activeSeconds: 2400,
+        hourlyActive: hourlyInWindow,
+      },
+      [futureDay]: {
+        ...createEmptyDayActivity(futureDay),
+        activeSeconds: 9000,
+        hourlyActive: hourlyOutsideWindow,
+      },
+    };
+
+    const series = computeRangeSeries(map, '12m', todayKey);
+    const seriesTotal = series.reduce((sum, point) => sum + point.activeSeconds, 0);
+    const summary = computeFocusSummary(map, startKey, todayKey);
+    const hourlyProfile = computeHourlyProfile(map, startKey, todayKey);
+    const weekdayProfile = computeWeekdayProfile(map, startKey, todayKey);
+
+    assert.equal(seriesTotal, 1800 + 3600 + 2400);
+    assert.equal(summary.totalActiveSeconds, seriesTotal);
+    assert.equal(hourlyProfile[9].totalActiveSeconds, 3600);
+    assert.equal(
+      weekdayProfile.reduce((sum, bucket) => sum + bucket.totalActiveSeconds, 0),
+      seriesTotal
+    );
+  }
 });

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Download, FileText, Save, Trash2 } from 'lucide-react';
 import type { AppLanguage, DailyNoteSummary } from '../types/activity';
 import {
@@ -39,6 +39,18 @@ export function DailyNotePanel({
   const [statusKind, setStatusKind] = useState<'saved' | 'deleted' | null>(null);
   const [errorKind, setErrorKind] = useState<'load' | 'save' | 'delete' | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const activeNoteIdRef = useRef(noteId);
+  activeNoteIdRef.current = noteId;
+  const onNotesUpdatedRef = useRef(onNotesUpdated);
+  onNotesUpdatedRef.current = onNotesUpdated;
+  const committedNoteIdRef = useRef(noteId);
+  const latestRef = useRef({
+    noteId,
+    content,
+    savedContent,
+    loading,
+    saving,
+  });
 
   const t = getTranslations(language).notePanel;
   const locale = getIntlLocale(language);
@@ -48,6 +60,11 @@ export function DailyNotePanel({
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setSaving(false);
+    setContent('');
+    setSavedContent('');
+    setExists(false);
+    setUpdatedAt(null);
     setStatusKind(null);
     setErrorKind(null);
 
@@ -73,6 +90,34 @@ export function DailyNotePanel({
   }, [noteId]);
 
   useEffect(() => {
+    const isNoteSwitching = committedNoteIdRef.current !== noteId;
+    committedNoteIdRef.current = noteId;
+    latestRef.current = {
+      noteId,
+      content,
+      savedContent,
+      loading: isNoteSwitching ? true : loading,
+      saving: isNoteSwitching ? false : saving,
+    };
+  });
+
+  useEffect(() => {
+    return () => {
+      const {
+        noteId: capturedId,
+        content: capturedContent,
+        savedContent: capturedSavedContent,
+        loading: capturedLoading,
+      } = latestRef.current;
+      if (capturedContent !== capturedSavedContent && !capturedLoading) {
+        void saveNote(capturedId, capturedContent)
+          .then((res) => onNotesUpdatedRef.current(res.notes))
+          .catch(() => {});
+      }
+    };
+  }, [noteId]);
+
+  useEffect(() => {
     if (!loading && focusToken > 0 && textareaRef.current) {
       textareaRef.current.focus();
       const len = textareaRef.current.value.length;
@@ -83,39 +128,64 @@ export function DailyNotePanel({
   const isDirty = content !== savedContent;
   const wordCount = content.trim() ? content.trim().split(/\s+/).length : 0;
 
-  const handleSave = async () => {
+  const handleSave = useCallback(async () => {
+    if (loading || saving) return;
+    const targetId = noteId;
     setSaving(true);
     setErrorKind(null);
     try {
-      const result = await saveNote(noteId, content);
-      setSavedContent(result.note.content);
-      setExists(result.note.exists);
-      setUpdatedAt(result.note.updatedAt);
-      onNotesUpdated(result.notes);
-      setStatusKind('saved');
+      const result = await saveNote(targetId, content);
+      onNotesUpdatedRef.current(result.notes);
+      if (activeNoteIdRef.current === targetId) {
+        setSavedContent(result.note.content);
+        setExists(result.note.exists);
+        setUpdatedAt(result.note.updatedAt);
+        setStatusKind('saved');
+      }
     } catch {
-      setErrorKind('save');
+      if (activeNoteIdRef.current === targetId) {
+        setErrorKind('save');
+      }
     } finally {
-      setSaving(false);
+      if (activeNoteIdRef.current === targetId) {
+        setSaving(false);
+      }
     }
-  };
+  }, [noteId, content, loading, saving]);
+
+  useEffect(() => {
+    if (!isDirty || loading || saving) return;
+    const timer = window.setTimeout(() => {
+      void handleSave();
+    }, 1200);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [isDirty, loading, saving, handleSave]);
 
   const handleDelete = async () => {
-    if (!exists) return;
+    if (!exists || loading || saving) return;
+    const targetId = noteId;
     setSaving(true);
     setErrorKind(null);
     try {
-      const result = await deleteNote(noteId);
-      setContent('');
-      setSavedContent('');
-      setExists(false);
-      setUpdatedAt(null);
-      onNotesUpdated(result.notes);
-      setStatusKind('deleted');
+      const result = await deleteNote(targetId);
+      onNotesUpdatedRef.current(result.notes);
+      if (activeNoteIdRef.current === targetId) {
+        setContent('');
+        setSavedContent('');
+        setExists(false);
+        setUpdatedAt(null);
+        setStatusKind('deleted');
+      }
     } catch {
-      setErrorKind('delete');
+      if (activeNoteIdRef.current === targetId) {
+        setErrorKind('delete');
+      }
     } finally {
-      setSaving(false);
+      if (activeNoteIdRef.current === targetId) {
+        setSaving(false);
+      }
     }
   };
 

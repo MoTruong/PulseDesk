@@ -52,6 +52,8 @@ const LS_ACTIVITY_KEY = 'pulsedesk_activity_v1';
 const LS_SETTINGS_KEY = 'pulsedesk_settings_v1';
 const LS_NOTES_KEY = 'pulsedesk_notes_v1';
 
+let activeRuntimeMode: BootstrapPayload['runtimeMode'] | null = null;
+
 function readLocalFallback(): BootstrapPayload {
   const todayKey = getTodayDateKey();
   let activityMap: ActivityMap | null = null;
@@ -112,6 +114,7 @@ function readLocalFallback(): BootstrapPayload {
 export async function fetchBootstrap(): Promise<BootstrapPayload> {
   if (window.pulseDeskDesktop) {
     const data = await window.pulseDeskDesktop.getBootstrap();
+    activeRuntimeMode = 'electron';
     return { ...data, runtimeMode: 'electron' };
   }
 
@@ -119,8 +122,10 @@ export async function fetchBootstrap(): Promise<BootstrapPayload> {
     const res = await fetch('/api/bootstrap');
     if (!res.ok) throw new Error('Bootstrap failed');
     const data = (await res.json()) as Omit<BootstrapPayload, 'runtimeMode'>;
+    activeRuntimeMode = 'local-server';
     return { ...data, runtimeMode: 'local-server' };
   } catch {
+    activeRuntimeMode = 'browser-local';
     return readLocalFallback();
   }
 }
@@ -131,17 +136,7 @@ export async function persistActivityTick(payload: ActivityTickPayload): Promise
     return res.day;
   }
 
-  try {
-    const res = await fetch('/api/activity/tick', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error('Tick failed');
-    const data = (await res.json()) as { day: DayActivity };
-    return data.day;
-  } catch {
-    // Fallback to localStorage
+  if (activeRuntimeMode === 'browser-local') {
     try {
       const raw = localStorage.getItem(LS_ACTIVITY_KEY);
       const map: ActivityMap = raw ? (JSON.parse(raw) as ActivityMap) : {};
@@ -165,6 +160,20 @@ export async function persistActivityTick(payload: ActivityTickPayload): Promise
       return null;
     }
   }
+
+  try {
+    const res = await fetch('/api/activity/tick', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      keepalive: true,
+    });
+    if (!res.ok) throw new Error('Tick failed');
+    const data = (await res.json()) as { day: DayActivity };
+    return data.day;
+  } catch {
+    return null;
+  }
 }
 
 export async function fetchNote(noteId: string): Promise<NoteDocument> {
@@ -172,11 +181,7 @@ export async function fetchNote(noteId: string): Promise<NoteDocument> {
     return window.pulseDeskDesktop.getNote(noteId);
   }
 
-  try {
-    const res = await fetch(`/api/notes/${encodeURIComponent(noteId)}`);
-    if (!res.ok) throw new Error('Fetch note failed');
-    return (await res.json()) as NoteDocument;
-  } catch {
+  if (activeRuntimeMode === 'browser-local') {
     const raw = localStorage.getItem(LS_NOTES_KEY);
     const notes: Record<string, string> = raw ? (JSON.parse(raw) as Record<string, string>) : {};
     const exists = Object.prototype.hasOwnProperty.call(notes, noteId);
@@ -189,6 +194,10 @@ export async function fetchNote(noteId: string): Promise<NoteDocument> {
       updatedAt: exists ? new Date().toISOString() : null,
     };
   }
+
+  const res = await fetch(`/api/notes/${encodeURIComponent(noteId)}`);
+  if (!res.ok) throw new Error('Fetch note failed');
+  return (await res.json()) as NoteDocument;
 }
 
 export async function saveNote(
@@ -199,15 +208,7 @@ export async function saveNote(
     return window.pulseDeskDesktop.saveNote(noteId, content);
   }
 
-  try {
-    const res = await fetch(`/api/notes/${encodeURIComponent(noteId)}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content }),
-    });
-    if (!res.ok) throw new Error('Save note failed');
-    return (await res.json()) as { note: NoteDocument; notes: DailyNoteSummary[] };
-  } catch {
+  if (activeRuntimeMode === 'browser-local') {
     const raw = localStorage.getItem(LS_NOTES_KEY);
     const notesMap: Record<string, string> = raw ? (JSON.parse(raw) as Record<string, string>) : {};
     notesMap[noteId] = content;
@@ -225,6 +226,14 @@ export async function saveNote(
       notes: fallback.notes,
     };
   }
+
+  const res = await fetch(`/api/notes/${encodeURIComponent(noteId)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content }),
+  });
+  if (!res.ok) throw new Error('Save note failed');
+  return (await res.json()) as { note: NoteDocument; notes: DailyNoteSummary[] };
 }
 
 export async function deleteNote(noteId: string): Promise<{ deleted: boolean; notes: DailyNoteSummary[] }> {
@@ -232,13 +241,7 @@ export async function deleteNote(noteId: string): Promise<{ deleted: boolean; no
     return window.pulseDeskDesktop.deleteNote(noteId);
   }
 
-  try {
-    const res = await fetch(`/api/notes/${encodeURIComponent(noteId)}`, {
-      method: 'DELETE',
-    });
-    if (!res.ok) throw new Error('Delete note failed');
-    return (await res.json()) as { deleted: boolean; notes: DailyNoteSummary[] };
-  } catch {
+  if (activeRuntimeMode === 'browser-local') {
     const raw = localStorage.getItem(LS_NOTES_KEY);
     const notesMap: Record<string, string> = raw ? (JSON.parse(raw) as Record<string, string>) : {};
     delete notesMap[noteId];
@@ -246,6 +249,12 @@ export async function deleteNote(noteId: string): Promise<{ deleted: boolean; no
     const fallback = readLocalFallback();
     return { deleted: true, notes: fallback.notes };
   }
+
+  const res = await fetch(`/api/notes/${encodeURIComponent(noteId)}`, {
+    method: 'DELETE',
+  });
+  if (!res.ok) throw new Error('Delete note failed');
+  return (await res.json()) as { deleted: boolean; notes: DailyNoteSummary[] };
 }
 
 export async function saveSettings(partial: Partial<AppSettings>): Promise<AppSettings> {
@@ -254,22 +263,22 @@ export async function saveSettings(partial: Partial<AppSettings>): Promise<AppSe
     return res.settings;
   }
 
-  try {
-    const res = await fetch('/api/settings', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(partial),
-    });
-    if (!res.ok) throw new Error('Save settings failed');
-    const data = (await res.json()) as { settings: AppSettings };
-    return data.settings;
-  } catch {
+  if (activeRuntimeMode === 'browser-local') {
     const raw = localStorage.getItem(LS_SETTINGS_KEY);
     const current = raw ? (JSON.parse(raw) as AppSettings) : { ...DEFAULT_SETTINGS };
     const next = { ...current, ...partial };
     localStorage.setItem(LS_SETTINGS_KEY, JSON.stringify(next));
     return next;
   }
+
+  const res = await fetch('/api/settings', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(partial),
+  });
+  if (!res.ok) throw new Error('Save settings failed');
+  const data = (await res.json()) as { settings: AppSettings };
+  return data.settings;
 }
 
 export function triggerTxtDownload(filename: string, content: string): void {

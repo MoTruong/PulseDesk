@@ -1,6 +1,0 @@
-{
-  "name": "PulseDesk — Theo dõi thời gian hoạt động",
-  "description": "Ứng dụng desktop chạy offline theo dõi thời gian hoạt động thực trước máy tính, thống kê trực quan theo bản đồ nhiệt và ghi chú hàng ngày lưu file .txt.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

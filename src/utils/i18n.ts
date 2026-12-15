@@ -49,9 +49,6 @@ export interface TranslationBundle {
     yearPrefix: string;
     hoverHintPrefix: string;
     hoverHintSuffix: string;
-    hoverActive: string;
-    hoverIdle: string;
-    hoverHasNote: string;
     less: string;
     more: string;
     hasNoteLegend: string;
@@ -253,9 +250,6 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
       yearPrefix: 'Năm',
       hoverHintPrefix: 'Nhấn vào bất kỳ ô ngày nào để xem chi tiết tương tác và mở tệp ghi chú',
       hoverHintSuffix: 'của ngày đó.',
-      hoverActive: 'Hoạt động',
-      hoverIdle: 'Rảnh',
-      hoverHasNote: 'Có tệp',
       less: 'Ít',
       more: 'Nhiều',
       hasNoteLegend: 'Có ghi chú',
@@ -456,9 +450,6 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
       yearPrefix: 'Year',
       hoverHintPrefix: 'Click any day square to inspect real input details and open its',
       hoverHintSuffix: 'note file.',
-      hoverActive: 'Active',
-      hoverIdle: 'Idle',
-      hoverHasNote: 'Note',
       less: 'Less',
       more: 'More',
       hasNoteLegend: 'Has note',

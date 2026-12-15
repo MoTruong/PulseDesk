@@ -2,27 +2,20 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppSettings, TrackerState } from '../types/activity';
 import { getTodayDateKey } from '../utils/activityStats';
 import { persistActivityTick } from '../services/localStore';
-
-interface PendingDeltas {
-  activeSeconds: number;
-  idleSeconds: number;
-  keystrokes: number;
-  mouseClicks: number;
-  mouseMoves: number;
-}
+import {
+  FLUSH_INTERVAL_SECONDS,
+  computeEffectiveIdleSeconds,
+  createTrackerBuffers,
+  drainPendingForFlush,
+  stepTrackerSecond,
+  type LocalTickPayload,
+  type TrackerBuffers,
+} from './trackerCore';
 
 interface UseActivityTrackerParams {
   settings: AppSettings;
   enabled: boolean;
-  onLocalTick: (tick: {
-    date: string;
-    hour: number;
-    activeDelta: number;
-    idleDelta: number;
-    keystrokesDelta: number;
-    mouseClicksDelta: number;
-    mouseMovesDelta: number;
-  }) => void;
+  onLocalTick: (tick: LocalTickPayload) => void;
 }
 
 export function useActivityTracker({
@@ -33,19 +26,11 @@ export function useActivityTracker({
   const [isPaused, setIsPaused] = useState(false);
   const [trackerState, setTrackerState] = useState<TrackerState>('active');
   const [secondsSinceInput, setSecondsSinceInput] = useState(0);
-  const [sessionActiveSeconds, setSessionActiveSeconds] = useState(0);
-  const [sessionIdleSeconds, setSessionIdleSeconds] = useState(0);
-  const [lastInputType, setLastInputType] = useState<'keyboard' | 'mouse' | 'idle'>('mouse');
 
   const lastInteractionAtRef = useRef<number>(Date.now());
   const lastMouseMoveAtRef = useRef<number>(0);
-  const pendingRef = useRef<PendingDeltas>({
-    activeSeconds: 0,
-    idleSeconds: 0,
-    keystrokes: 0,
-    mouseClicks: 0,
-    mouseMoves: 0,
-  });
+  const buffersRef = useRef<TrackerBuffers>(createTrackerBuffers());
+
   const onLocalTickRef = useRef(onLocalTick);
   onLocalTickRef.current = onLocalTick;
 
@@ -56,25 +41,10 @@ export function useActivityTracker({
   isPausedRef.current = isPaused;
 
   const flushPending = useCallback(async () => {
-    const p = pendingRef.current;
-    if (
-      p.activeSeconds === 0 &&
-      p.idleSeconds === 0 &&
-      p.keystrokes === 0 &&
-      p.mouseClicks === 0 &&
-      p.mouseMoves === 0
-    ) {
+    const snapshot = drainPendingForFlush(buffersRef.current);
+    if (!snapshot) {
       return;
     }
-
-    const snapshot = { ...p };
-    pendingRef.current = {
-      activeSeconds: 0,
-      idleSeconds: 0,
-      keystrokes: 0,
-      mouseClicks: 0,
-      mouseMoves: 0,
-    };
 
     const now = new Date();
     await persistActivityTick({
@@ -94,8 +64,7 @@ export function useActivityTracker({
     const recordKey = () => {
       if (isPausedRef.current) return;
       lastInteractionAtRef.current = Date.now();
-      pendingRef.current.keystrokes += 1;
-      setLastInputType('keyboard');
+      buffersRef.current.secondInputs.keystrokes += 1;
       setSecondsSinceInput(0);
       setTrackerState('active');
     };
@@ -103,8 +72,7 @@ export function useActivityTracker({
     const recordClick = () => {
       if (isPausedRef.current) return;
       lastInteractionAtRef.current = Date.now();
-      pendingRef.current.mouseClicks += 1;
-      setLastInputType('mouse');
+      buffersRef.current.secondInputs.mouseClicks += 1;
       setSecondsSinceInput(0);
       setTrackerState('active');
     };
@@ -115,8 +83,7 @@ export function useActivityTracker({
       if (now - lastMouseMoveAtRef.current < 350) return;
       lastMouseMoveAtRef.current = now;
       lastInteractionAtRef.current = now;
-      pendingRef.current.mouseMoves += 1;
-      setLastInputType('mouse');
+      buffersRef.current.secondInputs.mouseMoves += 1;
       setSecondsSinceInput(0);
       setTrackerState('active');
     };
@@ -136,17 +103,19 @@ export function useActivityTracker({
       }
 
       const now = Date.now();
-      let idleSec = Math.floor((now - lastInteractionAtRef.current) / 1000);
+      const domIdle = Math.floor((now - lastInteractionAtRef.current) / 1000);
+      let osIdle: number | null = null;
 
       // Inside Electron desktop app, query OS-level keyboard/mouse idle seconds
       if (window.pulseDeskDesktop?.getSystemIdleSeconds) {
         try {
-          const osIdle = await window.pulseDeskDesktop.getSystemIdleSeconds();
-          idleSec = Math.min(idleSec, osIdle);
+          osIdle = await window.pulseDeskDesktop.getSystemIdleSeconds();
         } catch {
           // Fall back to DOM interaction timestamp
         }
       }
+
+      const idleSec = computeEffectiveIdleSeconds(domIdle, osIdle);
 
       const isHiddenAway =
         settingsRef.current.trackWindowFocus &&
@@ -155,48 +124,18 @@ export function useActivityTracker({
 
       const isIdle = isHiddenAway || idleSec >= settingsRef.current.idleThresholdSeconds;
       setSecondsSinceInput(idleSec);
+      setTrackerState(isIdle ? 'idle' : 'active');
 
       const dateObj = new Date();
-      const dateKey = getTodayDateKey(dateObj);
-      const hour = dateObj.getHours();
-
-      const keyDelta = pendingRef.current.keystrokes;
-      const clickDelta = pendingRef.current.mouseClicks;
-      const moveDelta = pendingRef.current.mouseMoves;
-
-      if (isIdle) {
-        setTrackerState('idle');
-        setLastInputType('idle');
-        setSessionIdleSeconds((prev) => prev + 1);
-        pendingRef.current.idleSeconds += 1;
-
-        onLocalTickRef.current({
-          date: dateKey,
-          hour,
-          activeDelta: 0,
-          idleDelta: 1,
-          keystrokesDelta: 0,
-          mouseClicksDelta: 0,
-          mouseMovesDelta: 0,
-        });
-      } else {
-        setTrackerState('active');
-        setSessionActiveSeconds((prev) => prev + 1);
-        pendingRef.current.activeSeconds += 1;
-
-        onLocalTickRef.current({
-          date: dateKey,
-          hour,
-          activeDelta: 1,
-          idleDelta: 0,
-          keystrokesDelta: keyDelta,
-          mouseClicksDelta: clickDelta,
-          mouseMovesDelta: moveDelta,
-        });
-      }
+      const tick = stepTrackerSecond(buffersRef.current, {
+        isIdle,
+        date: getTodayDateKey(dateObj),
+        hour: dateObj.getHours(),
+      });
+      onLocalTickRef.current(tick);
 
       flushTickCount += 1;
-      if (flushTickCount >= 5) {
+      if (flushTickCount >= FLUSH_INTERVAL_SECONDS) {
         flushTickCount = 0;
         void flushPending();
       }
@@ -205,7 +144,14 @@ export function useActivityTracker({
     const handleBeforeUnload = () => {
       void flushPending();
     };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        void flushPending();
+      }
+    };
+
     window.addEventListener('beforeunload', handleBeforeUnload);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
       window.clearInterval(intervalId);
@@ -215,6 +161,7 @@ export function useActivityTracker({
       window.removeEventListener('wheel', recordMove);
       window.removeEventListener('touchstart', recordClick);
       window.removeEventListener('beforeunload', handleBeforeUnload);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       void flushPending();
     };
   }, [enabled, flushPending]);
@@ -234,23 +181,10 @@ export function useActivityTracker({
     });
   }, [flushPending]);
 
-  const markAwayNow = useCallback(() => {
-    if (isPausedRef.current) return;
-    const thresholdMs = (settingsRef.current.idleThresholdSeconds + 1) * 1000;
-    lastInteractionAtRef.current = Date.now() - thresholdMs;
-    setSecondsSinceInput(settingsRef.current.idleThresholdSeconds + 1);
-    setTrackerState('idle');
-    setLastInputType('idle');
-  }, []);
-
   return {
     trackerState,
     isPaused,
     secondsSinceInput,
-    sessionActiveSeconds,
-    sessionIdleSeconds,
-    lastInputType,
     togglePause,
-    markAwayNow,
   };
 }

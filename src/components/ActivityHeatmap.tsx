@@ -1,11 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type {
   ActivityMap,
@@ -49,7 +42,7 @@ const LEVEL_COLORS: Record<0 | 1 | 2 | 3 | 4, string> = {
   4: '#7fe18b',
 };
 
-export function ActivityHeatmap({
+export const ActivityHeatmap = memo(function ActivityHeatmap({
   activityMap,
   todayKey,
   selectedDate,
@@ -419,4 +412,4 @@ export function ActivityHeatmap({
       </div>
     </section>
   );
-}
+});

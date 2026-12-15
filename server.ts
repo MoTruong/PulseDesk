@@ -2,18 +2,24 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
-import type { ActivityMap, AppSettings, DailyNoteSummary } from './src/types/activity';
+import type { ActivityMap, AppSettings } from './src/types/activity';
 import {
-  createEmptyDayActivity,
+  applyActivityTick,
   DEFAULT_SETTINGS,
-  extractDateFromNoteId,
-  generateInitialSeedData,
-  getTodayDateKey,
-  isValidDateKey,
-  isValidNoteId,
-} from './src/utils/activityStats';
+  getLocalDateKey,
+  listNoteSummaries,
+  readJsonFile,
+  readNote,
+  removeNote,
+  resolveSafeNotePath,
+  sanitizeSettings,
+  writeJsonAtomic,
+  writeNote,
+} from './electron/storage.cjs';
+import { generateInitialSeedData } from './src/utils/activityStats';
 
 const PORT = 3000;
+const HOST = process.env.HOST || '127.0.0.1';
 const ROOT_DIR = process.cwd();
 const DATA_DIR = path.resolve(ROOT_DIR, 'data');
 const NOTES_DIR = path.resolve(DATA_DIR, 'notes');
@@ -25,56 +31,24 @@ function ensureStorageDirs(): void {
   fs.mkdirSync(NOTES_DIR, { recursive: true });
 }
 
-function resolveSafeNotePath(noteId: string): string | null {
-  if (!isValidNoteId(noteId)) {
-    return null;
-  }
-  const resolved = path.resolve(NOTES_DIR, `${noteId}.txt`);
-  if (!resolved.startsWith(NOTES_DIR + path.sep)) {
-    return null;
-  }
-  return resolved;
-}
-
-function readJsonFile<T>(filePath: string): T | null {
-  try {
-    if (!fs.existsSync(filePath)) return null;
-    const raw = fs.readFileSync(filePath, 'utf-8');
-    return JSON.parse(raw) as T;
-  } catch {
-    return null;
-  }
-}
-
-function writeJsonAtomic(filePath: string, data: unknown): void {
-  const tmpPath = `${filePath}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf-8');
-  fs.renameSync(tmpPath, filePath);
-}
-
 function ensureSeededStorage(): { activityMap: ActivityMap; settings: AppSettings } {
   ensureStorageDirs();
 
-  let settings = readJsonFile<Partial<AppSettings>>(SETTINGS_FILE);
-  const mergedSettings: AppSettings = {
-    ...DEFAULT_SETTINGS,
-    ...(settings ?? {}),
-    language: settings?.language === 'en' ? 'en' : 'vi',
-  };
-  if (!settings || settings.language !== mergedSettings.language) {
-    writeJsonAtomic(SETTINGS_FILE, mergedSettings);
+  const rawSettings = readJsonFile<Partial<AppSettings>>(SETTINGS_FILE);
+  const finalSettings = sanitizeSettings(rawSettings, DEFAULT_SETTINGS);
+  if (!rawSettings || JSON.stringify(rawSettings) !== JSON.stringify(finalSettings)) {
+    writeJsonAtomic(SETTINGS_FILE, finalSettings);
   }
-  const finalSettings = mergedSettings;
 
   let activityMap = readJsonFile<ActivityMap>(ACTIVITY_FILE);
-  if (!activityMap || Object.keys(activityMap).length === 0) {
-    const todayKey = getTodayDateKey();
+  if (!activityMap || typeof activityMap !== 'object' || Array.isArray(activityMap) || Object.keys(activityMap).length === 0) {
+    const todayKey = getLocalDateKey();
     const seeded = generateInitialSeedData(todayKey);
     activityMap = seeded.activityMap;
     writeJsonAtomic(ACTIVITY_FILE, activityMap);
 
     for (const [dateKey, content] of Object.entries(seeded.notes)) {
-      const notePath = resolveSafeNotePath(dateKey);
+      const notePath = resolveSafeNotePath(NOTES_DIR, dateKey);
       if (notePath && !fs.existsSync(notePath)) {
         fs.writeFileSync(notePath, content, 'utf-8');
       }
@@ -82,53 +56,6 @@ function ensureSeededStorage(): { activityMap: ActivityMap; settings: AppSetting
   }
 
   return { activityMap, settings: finalSettings };
-}
-
-function listNoteSummaries(): DailyNoteSummary[] {
-  ensureStorageDirs();
-  const entries = fs.readdirSync(NOTES_DIR, { withFileTypes: true });
-  const summaries: DailyNoteSummary[] = [];
-
-  for (const entry of entries) {
-    if (!entry.isFile() || !entry.name.endsWith('.txt')) continue;
-    const noteId = entry.name.slice(0, -4);
-    const notePath = resolveSafeNotePath(noteId);
-    if (!notePath) continue;
-
-    try {
-      const stat = fs.statSync(notePath);
-      const content = fs.readFileSync(notePath, 'utf-8');
-      const trimmed = content.trim();
-      const firstLines = trimmed.replace(/\s+/g, ' ').slice(0, 120);
-      const words = trimmed ? trimmed.split(/\s+/).length : 0;
-      const dateKey = extractDateFromNoteId(noteId);
-
-      summaries.push({
-        id: noteId,
-        date: dateKey,
-        filename: `${noteId}.txt`,
-        preview: firstLines || '(Tệp ghi chú trống)',
-        wordCount: words,
-        charCount: content.length,
-        sizeBytes: stat.size,
-        updatedAt: stat.mtime.toISOString(),
-      });
-    } catch {
-      // Skip unreadable entries safely
-    }
-  }
-
-  summaries.sort((a, b) => {
-    const byDate = b.date.localeCompare(a.date);
-    if (byDate !== 0) return byDate;
-    return b.updatedAt.localeCompare(a.updatedAt);
-  });
-  return summaries;
-}
-
-function clampNonNegativeInt(val: unknown, max: number): number {
-  if (typeof val !== 'number' || !Number.isFinite(val)) return 0;
-  return Math.max(0, Math.min(max, Math.floor(val)));
 }
 
 async function startServer(): Promise<void> {
@@ -140,7 +67,7 @@ async function startServer(): Promise<void> {
   app.use(express.json({ limit: '512kb' }));
 
   app.get('/api/bootstrap', (_req, res) => {
-    const notes = listNoteSummaries();
+    const notes = listNoteSummaries(NOTES_DIR);
     res.json({
       activityMap: activityCache,
       settings: settingsCache,
@@ -151,83 +78,30 @@ async function startServer(): Promise<void> {
   });
 
   app.post('/api/activity/tick', (req, res) => {
-    const body = req.body ?? {};
-    const dateKey = typeof body.date === 'string' && isValidDateKey(body.date)
-      ? body.date
-      : getTodayDateKey();
-    const hour = clampNonNegativeInt(body.hour, 23);
-    const activeDelta = clampNonNegativeInt(body.activeSecondsDelta, 120);
-    const idleDelta = clampNonNegativeInt(body.idleSecondsDelta, 120);
-    const keystrokesDelta = clampNonNegativeInt(body.keystrokesDelta, 5000);
-    const mouseClicksDelta = clampNonNegativeInt(body.mouseClicksDelta, 2000);
-    const mouseMovesDelta = clampNonNegativeInt(body.mouseMovesDelta, 10000);
-
-    const existing = activityCache[dateKey] ?? createEmptyDayActivity(dateKey);
-    const nextHourly = Array.isArray(existing.hourlyActive) && existing.hourlyActive.length === 24
-      ? [...existing.hourlyActive]
-      : Array.from({ length: 24 }, () => 0);
-    nextHourly[hour] = Math.min(3600, nextHourly[hour] + activeDelta);
-
-    const updated = {
-      ...existing,
-      activeSeconds: existing.activeSeconds + activeDelta,
-      idleSeconds: existing.idleSeconds + idleDelta,
-      keystrokes: existing.keystrokes + keystrokesDelta,
-      mouseClicks: existing.mouseClicks + mouseClicksDelta,
-      mouseMoves: existing.mouseMoves + mouseMovesDelta,
-      hourlyActive: nextHourly,
-      lastUpdated: new Date().toISOString(),
-    };
-
-    activityCache = {
-      ...activityCache,
-      [dateKey]: updated,
-    };
+    const { activityMap: nextMap, day } = applyActivityTick(activityCache, req.body);
+    activityCache = nextMap;
 
     try {
       writeJsonAtomic(ACTIVITY_FILE, activityCache);
-      res.json({ day: updated });
+      res.json({ day });
     } catch {
       res.status(500).json({ error: 'Không thể lưu dữ liệu hoạt động cục bộ.' });
     }
   });
 
   app.get('/api/notes', (_req, res) => {
-    res.json({ notes: listNoteSummaries() });
+    res.json({ notes: listNoteSummaries(NOTES_DIR) });
   });
 
   app.get('/api/notes/:id', (req, res) => {
     const noteId = req.params.id;
-    const notePath = resolveSafeNotePath(noteId);
-    if (!notePath) {
+    if (!resolveSafeNotePath(NOTES_DIR, noteId)) {
       res.status(400).json({ error: 'Tên tệp ghi chú không hợp lệ.' });
       return;
     }
 
-    const dateKey = extractDateFromNoteId(noteId);
-    if (!fs.existsSync(notePath)) {
-      res.json({
-        id: noteId,
-        date: dateKey,
-        filename: `${noteId}.txt`,
-        content: '',
-        exists: false,
-        updatedAt: null,
-      });
-      return;
-    }
-
     try {
-      const content = fs.readFileSync(notePath, 'utf-8');
-      const stat = fs.statSync(notePath);
-      res.json({
-        id: noteId,
-        date: dateKey,
-        filename: `${noteId}.txt`,
-        content,
-        exists: true,
-        updatedAt: stat.mtime.toISOString(),
-      });
+      res.json(readNote(NOTES_DIR, noteId));
     } catch {
       res.status(500).json({ error: 'Không thể đọc tệp ghi chú .txt.' });
     }
@@ -235,8 +109,7 @@ async function startServer(): Promise<void> {
 
   app.put('/api/notes/:id', (req, res) => {
     const noteId = req.params.id;
-    const notePath = resolveSafeNotePath(noteId);
-    if (!notePath) {
+    if (!resolveSafeNotePath(NOTES_DIR, noteId)) {
       res.status(400).json({ error: 'Tên tệp ghi chú không hợp lệ.' });
       return;
     }
@@ -247,22 +120,8 @@ async function startServer(): Promise<void> {
       return;
     }
 
-    const dateKey = extractDateFromNoteId(noteId);
     try {
-      ensureStorageDirs();
-      fs.writeFileSync(notePath, content, 'utf-8');
-      const stat = fs.statSync(notePath);
-      res.json({
-        note: {
-          id: noteId,
-          date: dateKey,
-          filename: `${noteId}.txt`,
-          content,
-          exists: true,
-          updatedAt: stat.mtime.toISOString(),
-        },
-        notes: listNoteSummaries(),
-      });
+      res.json(writeNote(NOTES_DIR, noteId, content));
     } catch {
       res.status(500).json({ error: 'Không thể ghi tệp ghi chú .txt.' });
     }
@@ -270,56 +129,20 @@ async function startServer(): Promise<void> {
 
   app.delete('/api/notes/:id', (req, res) => {
     const noteId = req.params.id;
-    const notePath = resolveSafeNotePath(noteId);
-    if (!notePath) {
+    if (!resolveSafeNotePath(NOTES_DIR, noteId)) {
       res.status(400).json({ error: 'Tên tệp ghi chú không hợp lệ.' });
       return;
     }
 
     try {
-      if (fs.existsSync(notePath)) {
-        fs.unlinkSync(notePath);
-      }
-      res.json({ deleted: true, notes: listNoteSummaries() });
+      res.json(removeNote(NOTES_DIR, noteId));
     } catch {
       res.status(500).json({ error: 'Không thể xóa tệp ghi chú .txt.' });
     }
   });
 
   app.put('/api/settings', (req, res) => {
-    const body = req.body ?? {};
-    const nextLanguage =
-      body.language === 'en' || body.language === 'vi'
-        ? body.language
-        : settingsCache.language;
-    const nextSettings: AppSettings = {
-      language: nextLanguage,
-      idleThresholdSeconds: Math.max(
-        10,
-        Math.min(3600, clampNonNegativeInt(body.idleThresholdSeconds ?? settingsCache.idleThresholdSeconds, 3600))
-      ),
-      dailyGoalMinutes: Math.max(
-        30,
-        Math.min(960, clampNonNegativeInt(body.dailyGoalMinutes ?? settingsCache.dailyGoalMinutes, 960))
-      ),
-      launchAtStartup:
-        typeof body.launchAtStartup === 'boolean'
-          ? body.launchAtStartup
-          : settingsCache.launchAtStartup,
-      minimizeToTray:
-        typeof body.minimizeToTray === 'boolean'
-          ? body.minimizeToTray
-          : settingsCache.minimizeToTray,
-      pauseOnScreenLock:
-        typeof body.pauseOnScreenLock === 'boolean'
-          ? body.pauseOnScreenLock
-          : settingsCache.pauseOnScreenLock,
-      trackWindowFocus:
-        typeof body.trackWindowFocus === 'boolean'
-          ? body.trackWindowFocus
-          : settingsCache.trackWindowFocus,
-    };
-
+    const nextSettings = sanitizeSettings(req.body, settingsCache);
     settingsCache = nextSettings;
     try {
       writeJsonAtomic(SETTINGS_FILE, settingsCache);
@@ -417,8 +240,8 @@ export class ErrorOverlay extends HTMLElement {}
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`PulseDesk local server running at http://localhost:${PORT}`);
+  app.listen(PORT, HOST, () => {
+    console.log(`PulseDesk local server running at http://${HOST}:${PORT}`);
   });
 }
 

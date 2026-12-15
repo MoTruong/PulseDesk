@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   BarChart3,
@@ -13,6 +13,7 @@ import type {
   ActivityMap,
   AppSettings,
   DailyNoteSummary,
+  DayActivity,
   HeatmapPeriod,
   NavSection,
 } from './types/activity';
@@ -39,16 +40,17 @@ import { NotesArchiveView } from './components/NotesArchiveView';
 import { SettingsDesktopView } from './components/SettingsDesktopView';
 
 export default function App() {
-  const [todayKey] = useState<string>(() => getTodayDateKey());
+  const [todayKey, setTodayKey] = useState<string>(() => getTodayDateKey());
+  const todayKeyRef = useRef(todayKey);
   const [section, setSection] = useState<NavSection>('overview');
   const [activityMap, setActivityMap] = useState<ActivityMap>({});
+  const [liveToday, setLiveToday] = useState<DayActivity | null>(null);
+  const liveTodayRef = useRef<DayActivity | null>(null);
+  const ticksSinceMapSyncRef = useRef(0);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [notes, setNotes] = useState<DailyNoteSummary[]>([]);
   const [dataDir, setDataDir] = useState('./data');
   const [notesDir, setNotesDir] = useState('./data/notes');
-  const [runtimeMode, setRuntimeMode] = useState<
-    'electron' | 'local-server' | 'browser-local'
-  >('local-server');
   const [selectedDate, setSelectedDate] = useState<string>(() =>
     getTodayDateKey()
   );
@@ -74,12 +76,17 @@ export default function App() {
     fetchBootstrap()
       .then((data) => {
         if (!active) return;
+        const initialToday =
+          data.activityMap[todayKeyRef.current] ??
+          createEmptyDayActivity(todayKeyRef.current);
+        liveTodayRef.current = initialToday;
+        ticksSinceMapSyncRef.current = 0;
+        setLiveToday(initialToday);
         setActivityMap(data.activityMap);
         setSettings({ ...DEFAULT_SETTINGS, ...data.settings });
         setNotes(data.notes);
         setDataDir(data.dataDir);
         setNotesDir(data.notesDir);
-        setRuntimeMode(data.runtimeMode);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -100,32 +107,65 @@ export default function App() {
       mouseClicksDelta: number;
       mouseMovesDelta: number;
     }) => {
-      setActivityMap((prev) => {
-        const current = prev[tick.date] ?? createEmptyDayActivity(tick.date);
-        const nextHourly =
-          Array.isArray(current.hourlyActive) &&
-          current.hourlyActive.length === 24
-            ? [...current.hourlyActive]
-            : Array.from({ length: 24 }, () => 0);
-        nextHourly[tick.hour] = Math.min(
-          3600,
-          nextHourly[tick.hour] + tick.activeDelta
-        );
+      const didRollOver = tick.date !== todayKeyRef.current;
+      let rolledOutDay: DayActivity | null = null;
+      if (didRollOver) {
+        const prevTodayKey = todayKeyRef.current;
+        rolledOutDay = liveTodayRef.current;
+        todayKeyRef.current = tick.date;
+        setTodayKey(tick.date);
+        setSelectedDate((prev) => (prev === prevTodayKey ? tick.date : prev));
+        setSelectedNoteId((prev) => (prev === prevTodayKey ? tick.date : prev));
+        liveTodayRef.current = createEmptyDayActivity(tick.date);
+      }
 
-        return {
+      const prevToday =
+        liveTodayRef.current ?? createEmptyDayActivity(tick.date);
+      const nextHourly =
+        Array.isArray(prevToday.hourlyActive) &&
+        prevToday.hourlyActive.length === 24
+          ? [...prevToday.hourlyActive]
+          : Array.from({ length: 24 }, () => 0);
+      nextHourly[tick.hour] = Math.min(
+        3600,
+        nextHourly[tick.hour] + tick.activeDelta
+      );
+
+      const nextToday: DayActivity = {
+        ...prevToday,
+        activeSeconds: prevToday.activeSeconds + tick.activeDelta,
+        idleSeconds: prevToday.idleSeconds + tick.idleDelta,
+        keystrokes: prevToday.keystrokes + tick.keystrokesDelta,
+        mouseClicks: prevToday.mouseClicks + tick.mouseClicksDelta,
+        mouseMoves: prevToday.mouseMoves + tick.mouseMovesDelta,
+        hourlyActive: nextHourly,
+        lastUpdated: new Date().toISOString(),
+      };
+
+      liveTodayRef.current = nextToday;
+      setLiveToday(nextToday);
+
+      ticksSinceMapSyncRef.current += 1;
+      const crossedActiveMinute =
+        Math.floor(nextToday.activeSeconds / 60) !==
+        Math.floor(prevToday.activeSeconds / 60);
+      const crossedIdleMinute =
+        Math.floor(nextToday.idleSeconds / 60) !==
+        Math.floor(prevToday.idleSeconds / 60);
+
+      if (
+        didRollOver ||
+        crossedActiveMinute ||
+        crossedIdleMinute ||
+        ticksSinceMapSyncRef.current >= 30
+      ) {
+        ticksSinceMapSyncRef.current = 0;
+        setActivityMap((prev) => ({
           ...prev,
-          [tick.date]: {
-            ...current,
-            activeSeconds: current.activeSeconds + tick.activeDelta,
-            idleSeconds: current.idleSeconds + tick.idleDelta,
-            keystrokes: current.keystrokes + tick.keystrokesDelta,
-            mouseClicks: current.mouseClicks + tick.mouseClicksDelta,
-            mouseMoves: current.mouseMoves + tick.mouseMovesDelta,
-            hourlyActive: nextHourly,
-            lastUpdated: new Date().toISOString(),
-          },
-        };
-      });
+          ...(rolledOutDay ? { [rolledOutDay.date]: rolledOutDay } : {}),
+          [tick.date]: nextToday,
+        }));
+      }
     },
     []
   );
@@ -136,11 +176,25 @@ export default function App() {
     onLocalTick: handleLocalTick,
   });
 
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+
   const handleUpdateSettings = useCallback(
     async (partial: Partial<AppSettings>) => {
-      setSettings((prev) => ({ ...prev, ...partial }));
-      const saved = await persistSettings(partial);
-      setSettings({ ...DEFAULT_SETTINGS, ...saved });
+      const previous = settingsRef.current;
+      const optimistic = { ...previous, ...partial };
+      settingsRef.current = optimistic;
+      setSettings(optimistic);
+      try {
+        const saved = await persistSettings(partial);
+        const next = { ...DEFAULT_SETTINGS, ...saved };
+        settingsRef.current = next;
+        setSettings(next);
+      } catch (err) {
+        console.error('Failed to persist settings:', err);
+        settingsRef.current = previous;
+        setSettings(previous);
+      }
     },
     []
   );
@@ -176,8 +230,24 @@ export default function App() {
   );
 
   const noteDates = useMemo(() => new Set(notes.map((n) => n.date)), [notes]);
-  const todayActivity = activityMap[todayKey];
-  const selectedDayActivity = activityMap[selectedDate];
+  const resolveNoteIdForDate = useCallback(
+    (date: string) => {
+      if (notes.some((n) => n.id === date)) return date;
+      return notes.find((n) => n.date === date)?.id ?? date;
+    },
+    [notes]
+  );
+  const handleSelectDate = useCallback(
+    (date: string) => {
+      setSelectedDate(date);
+      setSelectedNoteId(resolveNoteIdForDate(date));
+    },
+    [resolveNoteIdForDate]
+  );
+  const todayActivity =
+    liveToday && liveToday.date === todayKey ? liveToday : activityMap[todayKey];
+  const selectedDayActivity =
+    selectedDate === todayKey ? todayActivity : activityMap[selectedDate];
 
   const todayGoalPercent = Math.min(
     100,
@@ -214,7 +284,7 @@ export default function App() {
           onClick={() => {
             setSection('overview');
             setSelectedDate(todayKey);
-            setSelectedNoteId(todayKey);
+            setSelectedNoteId(resolveNoteIdForDate(todayKey));
             setMobileNavOpen(false);
           }}
           className="flex items-center gap-2.5 text-left focus:outline-none cursor-pointer"
@@ -378,7 +448,7 @@ export default function App() {
               type="button"
               onClick={() => {
                 setSelectedDate(todayKey);
-                setSelectedNoteId(todayKey);
+                setSelectedNoteId(resolveNoteIdForDate(todayKey));
                 setSection('notes');
               }}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#28c244] text-[#07190b] hover:bg-[#32d450] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
@@ -413,10 +483,7 @@ export default function App() {
                 period={heatmapPeriod}
                 language={language}
                 onPeriodChange={setHeatmapPeriod}
-                onSelectDate={(date) => {
-                  setSelectedDate(date);
-                  setSelectedNoteId(date);
-                }}
+                onSelectDate={handleSelectDate}
               />
 
               {/* Compact 4-Column Live Today Summary Strip */}
@@ -509,7 +576,7 @@ export default function App() {
 
                 <div className="lg:col-span-7">
                   <DailyNotePanel
-                    noteId={selectedDate}
+                    noteId={selectedNoteId}
                     notesDir={notesDir}
                     language={language}
                     onNotesUpdated={setNotes}
@@ -543,7 +610,6 @@ export default function App() {
               settings={settings}
               dataDir={dataDir}
               notesDir={notesDir}
-              runtimeMode={runtimeMode}
               onUpdateSettings={handleUpdateSettings}
             />
           )}

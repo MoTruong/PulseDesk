@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import type {
   ActivityMap,
   AnalyticsRange,
@@ -11,6 +11,7 @@ import {
   computeWeekdayProfile,
   formatDuration,
   formatShortDate,
+  getAnalyticsStartDateKey,
 } from '../utils/activityStats';
 import { getIntlLocale, getTranslations } from '../utils/i18n';
 
@@ -20,7 +21,7 @@ interface AnalyticsViewProps {
   language: AppLanguage;
 }
 
-export function AnalyticsView({
+export const AnalyticsView = memo(function AnalyticsView({
   activityMap,
   todayKey,
   language,
@@ -47,24 +48,29 @@ export function AnalyticsView({
   const rangeMeta =
     rangeOptions.find((r) => r.value === range) ?? rangeOptions[0];
 
+  const startDateKey = useMemo(
+    () => getAnalyticsStartDateKey(range, todayKey),
+    [range, todayKey]
+  );
+
   const series = useMemo(
     () => computeRangeSeries(activityMap, range, todayKey, language),
     [activityMap, range, todayKey, language]
   );
 
   const summary = useMemo(
-    () => computeFocusSummary(activityMap, rangeMeta.days, todayKey),
-    [activityMap, rangeMeta.days, todayKey]
+    () => computeFocusSummary(activityMap, startDateKey, todayKey),
+    [activityMap, startDateKey, todayKey]
   );
 
   const hourlyProfile = useMemo(
-    () => computeHourlyProfile(activityMap, rangeMeta.days, todayKey),
-    [activityMap, rangeMeta.days, todayKey]
+    () => computeHourlyProfile(activityMap, startDateKey, todayKey),
+    [activityMap, startDateKey, todayKey]
   );
 
   const weekdayProfile = useMemo(
-    () => computeWeekdayProfile(activityMap, rangeMeta.days, todayKey, language),
-    [activityMap, rangeMeta.days, todayKey, language]
+    () => computeWeekdayProfile(activityMap, startDateKey, todayKey, language),
+    [activityMap, startDateKey, todayKey, language]
   );
 
   const maxBarTotal = useMemo(
@@ -406,4 +412,4 @@ export function AnalyticsView({
       </div>
     </div>
   );
-}
+});

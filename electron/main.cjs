@@ -20,9 +20,17 @@ const {
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-
-const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
-const NOTE_ID_REGEX = /^(\d{4}-\d{2}-\d{2})(?:_([a-z0-9-]{1,40}))?$/;
+const {
+  applyActivityTick,
+  DEFAULT_SETTINGS,
+  listNoteSummaries,
+  readJsonFile,
+  readNote,
+  removeNote,
+  sanitizeSettings,
+  writeJsonAtomic,
+  writeNote,
+} = require('./storage.cjs');
 
 let mainWindow = null;
 let tray = null;
@@ -40,78 +48,6 @@ function getStoragePaths() {
     activityFile: path.resolve(dataDir, 'activity-log.json'),
     settingsFile: path.resolve(dataDir, 'settings.json'),
   };
-}
-
-function isValidDateKey(value) {
-  if (typeof value !== 'string' || !DATE_KEY_REGEX.test(value)) return false;
-  const [y, m, d] = value.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
-}
-
-function isValidNoteId(value) {
-  if (typeof value !== 'string') return false;
-  const match = NOTE_ID_REGEX.exec(value);
-  return Boolean(match && isValidDateKey(match[1]));
-}
-
-function extractDateFromNoteId(noteId) {
-  const match = NOTE_ID_REGEX.exec(noteId);
-  return match ? match[1] : String(noteId).slice(0, 10);
-}
-
-function resolveSafeNotePath(notesDir, noteId) {
-  if (!isValidNoteId(noteId)) return null;
-  const resolved = path.resolve(notesDir, `${noteId}.txt`);
-  if (!resolved.startsWith(notesDir + path.sep)) return null;
-  return resolved;
-}
-
-function readJson(filePath, fallback) {
-  try {
-    if (!fs.existsSync(filePath)) return fallback;
-    return JSON.parse(fs.readFileSync(filePath, 'utf-8'));
-  } catch {
-    return fallback;
-  }
-}
-
-function writeJsonAtomic(filePath, data) {
-  const tmp = `${filePath}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf-8');
-  fs.renameSync(tmp, filePath);
-}
-
-function listNoteSummaries(notesDir) {
-  const entries = fs.readdirSync(notesDir, { withFileTypes: true });
-  const list = [];
-  for (const entry of entries) {
-    if (!entry.isFile() || !entry.name.endsWith('.txt')) continue;
-    const noteId = entry.name.slice(0, -4);
-    const notePath = resolveSafeNotePath(notesDir, noteId);
-    if (!notePath) continue;
-    try {
-      const stat = fs.statSync(notePath);
-      const content = fs.readFileSync(notePath, 'utf-8');
-      const trimmed = content.trim();
-      list.push({
-        id: noteId,
-        date: extractDateFromNoteId(noteId),
-        filename: `${noteId}.txt`,
-        preview: trimmed.replace(/\s+/g, ' ').slice(0, 120) || '(Tệp ghi chú trống)',
-        wordCount: trimmed ? trimmed.split(/\s+/).length : 0,
-        charCount: content.length,
-        sizeBytes: stat.size,
-        updatedAt: stat.mtime.toISOString(),
-      });
-    } catch {
-      // ignore unreadable entry
-    }
-  }
-  return list.sort((a, b) => {
-    const byDate = b.date.localeCompare(a.date);
-    return byDate !== 0 ? byDate : b.updatedAt.localeCompare(a.updatedAt);
-  });
 }
 
 function applyAutoStartSetting(enabled) {
@@ -171,7 +107,7 @@ function createTrayIcon() {
   return img.resize({ width: 22, height: 22, quality: 'best' });
 }
 
-function createWindow(settings) {
+function createWindow(getSettings) {
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 840,
@@ -185,6 +121,7 @@ function createWindow(settings) {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      backgroundThrottling: false,
     },
   });
 
@@ -196,7 +133,7 @@ function createWindow(settings) {
   }
 
   mainWindow.on('close', (event) => {
-    if (!isQuitting && settings.minimizeToTray) {
+    if (!isQuitting && getSettings().minimizeToTray) {
       event.preventDefault();
       mainWindow.hide();
     }
@@ -257,27 +194,30 @@ if (!gotSingleInstanceLock) {
 
   app.whenReady().then(() => {
   const paths = getStoragePaths();
-  const rawSettings = readJson(paths.settingsFile, {});
-  let settings = {
-    language: rawSettings.language === 'en' ? 'en' : 'vi',
-    idleThresholdSeconds: 180,
-    dailyGoalMinutes: 360,
-    launchAtStartup: true,
-    minimizeToTray: true,
-    pauseOnScreenLock: true,
-    trackWindowFocus: true,
-    ...rawSettings,
-  };
-  let activityMap = readJson(paths.activityFile, {});
+  const rawSettings = readJsonFile(paths.settingsFile, {});
+  let settings = sanitizeSettings(rawSettings, DEFAULT_SETTINGS);
+  const rawActivity = readJsonFile(paths.activityFile, {});
+  let activityMap =
+    rawActivity && typeof rawActivity === 'object' && !Array.isArray(rawActivity)
+      ? rawActivity
+      : {};
 
   applyAutoStartSetting(settings.launchAtStartup);
-  createWindow(settings);
+  createWindow(() => settings);
   setupTray();
 
   powerMonitor.on('lock-screen', () => { isScreenLocked = true; });
   powerMonitor.on('suspend', () => { isScreenLocked = true; });
   powerMonitor.on('unlock-screen', () => { isScreenLocked = false; });
-  powerMonitor.on('resume', () => { isScreenLocked = false; });
+  powerMonitor.on('resume', () => {
+    try {
+      if (powerMonitor.getSystemIdleState(1) !== 'locked') {
+        isScreenLocked = false;
+      }
+    } catch {
+      // Keep current lock state if idle state query fails
+    }
+  });
 
   ipcMain.handle('pulsedesk:bootstrap', () => ({
     activityMap,
@@ -288,98 +228,42 @@ if (!gotSingleInstanceLock) {
   }));
 
   ipcMain.handle('pulsedesk:tick', (_e, payload) => {
-    const dateKey = isValidDateKey(payload?.date)
-      ? payload.date
-      : new Date().toISOString().slice(0, 10);
-    const hour = Math.max(0, Math.min(23, Math.floor(Number(payload?.hour) || 0)));
-    const existing = activityMap[dateKey] || {
-      date: dateKey,
-      activeSeconds: 0,
-      idleSeconds: 0,
-      keystrokes: 0,
-      mouseClicks: 0,
-      mouseMoves: 0,
-      hourlyActive: Array.from({ length: 24 }, () => 0),
-      lastUpdated: new Date().toISOString(),
-    };
-
-    const nextHourly = [...existing.hourlyActive];
-    const activeDelta = Math.max(0, Math.min(120, Math.floor(Number(payload?.activeSecondsDelta) || 0)));
-    const idleDelta = Math.max(0, Math.min(120, Math.floor(Number(payload?.idleSecondsDelta) || 0)));
-    nextHourly[hour] = Math.min(3600, (nextHourly[hour] || 0) + activeDelta);
-
-    const updated = {
-      ...existing,
-      activeSeconds: existing.activeSeconds + activeDelta,
-      idleSeconds: existing.idleSeconds + idleDelta,
-      keystrokes: existing.keystrokes + Math.max(0, Math.floor(Number(payload?.keystrokesDelta) || 0)),
-      mouseClicks: existing.mouseClicks + Math.max(0, Math.floor(Number(payload?.mouseClicksDelta) || 0)),
-      mouseMoves: existing.mouseMoves + Math.max(0, Math.floor(Number(payload?.mouseMovesDelta) || 0)),
-      hourlyActive: nextHourly,
-      lastUpdated: new Date().toISOString(),
-    };
-    activityMap[dateKey] = updated;
+    const result = applyActivityTick(activityMap, payload);
+    activityMap = result.activityMap;
     writeJsonAtomic(paths.activityFile, activityMap);
-    return { day: updated };
+    return { day: result.day };
   });
 
   ipcMain.handle('pulsedesk:getNote', (_e, noteId) => {
-    const notePath = resolveSafeNotePath(paths.notesDir, noteId);
-    if (!notePath) throw new Error('Invalid note ID');
-    const dateKey = extractDateFromNoteId(noteId);
-    if (!fs.existsSync(notePath)) {
-      return { id: noteId, date: dateKey, filename: `${noteId}.txt`, content: '', exists: false, updatedAt: null };
-    }
-    const stat = fs.statSync(notePath);
-    return {
-      id: noteId,
-      date: dateKey,
-      filename: `${noteId}.txt`,
-      content: fs.readFileSync(notePath, 'utf-8'),
-      exists: true,
-      updatedAt: stat.mtime.toISOString(),
-    };
+    return readNote(paths.notesDir, noteId);
   });
 
   ipcMain.handle('pulsedesk:saveNote', (_e, noteId, content) => {
-    const notePath = resolveSafeNotePath(paths.notesDir, noteId);
-    if (!notePath || typeof content !== 'string') throw new Error('Invalid note payload');
-    fs.writeFileSync(notePath, content, 'utf-8');
-    const stat = fs.statSync(notePath);
-    return {
-      note: {
-        id: noteId,
-        date: extractDateFromNoteId(noteId),
-        filename: `${noteId}.txt`,
-        content,
-        exists: true,
-        updatedAt: stat.mtime.toISOString(),
-      },
-      notes: listNoteSummaries(paths.notesDir),
-    };
+    return writeNote(paths.notesDir, noteId, content);
   });
 
   ipcMain.handle('pulsedesk:deleteNote', (_e, noteId) => {
-    const notePath = resolveSafeNotePath(paths.notesDir, noteId);
-    if (!notePath) throw new Error('Invalid note ID');
-    if (fs.existsSync(notePath)) fs.unlinkSync(notePath);
-    return { deleted: true, notes: listNoteSummaries(paths.notesDir) };
+    return removeNote(paths.notesDir, noteId);
   });
 
   ipcMain.handle('pulsedesk:saveSettings', (_e, partial) => {
-    const nextLang =
-      partial?.language === 'en' || partial?.language === 'vi'
-        ? partial.language
-        : settings.language;
-    settings = { ...settings, ...partial, language: nextLang };
+    settings = sanitizeSettings(partial, settings);
     writeJsonAtomic(paths.settingsFile, settings);
     applyAutoStartSetting(settings.launchAtStartup);
     return { settings };
   });
 
   ipcMain.handle('pulsedesk:idleSeconds', () => {
-    if (isScreenLocked && settings.pauseOnScreenLock) {
-      return settings.idleThresholdSeconds + 60;
+    if (settings.pauseOnScreenLock) {
+      let lockedByOs = false;
+      try {
+        lockedByOs = powerMonitor.getSystemIdleState(1) === 'locked';
+      } catch {
+        lockedByOs = false;
+      }
+      if (isScreenLocked || lockedByOs) {
+        return settings.idleThresholdSeconds + 60;
+      }
     }
     return powerMonitor.getSystemIdleTime();
   });

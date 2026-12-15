@@ -117,10 +117,6 @@ export function formatDisplayDate(dateKey: string, lang: AppLanguage = 'vi'): st
   return `${dayName}, ${day}/${month}/${dt.getFullYear()}`;
 }
 
-export function formatVietnameseDate(dateKey: string): string {
-  return formatDisplayDate(dateKey, 'vi');
-}
-
 export function formatTooltipDate(dateKey: string, lang: AppLanguage = 'vi'): string {
   if (!isValidDateKey(dateKey)) return dateKey;
   const dt = parseDateKeyLocal(dateKey);
@@ -490,13 +486,38 @@ export function computeRangeSeries(
   return points;
 }
 
+export function getAnalyticsStartDateKey(
+  range: AnalyticsRange,
+  todayKey: string
+): string {
+  if (range === '7d') {
+    return shiftDateKey(todayKey, -6);
+  }
+  if (range === '30d') {
+    return shiftDateKey(todayKey, -29);
+  }
+  const today = parseDateKeyLocal(todayKey);
+  return formatDateKey(new Date(today.getFullYear(), today.getMonth() - 11, 1));
+}
+
+function resolveAnalyticsCutoff(
+  rangeOrStartDate: number | string,
+  todayKey: string
+): string {
+  if (typeof rangeOrStartDate === 'string' && isValidDateKey(rangeOrStartDate)) {
+    return rangeOrStartDate;
+  }
+  const rangeDays = typeof rangeOrStartDate === 'number' ? rangeOrStartDate : 1;
+  return shiftDateKey(todayKey, -(rangeDays - 1));
+}
+
 export function computeHourlyProfile(
   activityMap: ActivityMap,
-  rangeDays: number,
+  rangeOrStartDate: number | string,
   todayKey: string
 ): HourlyBucket[] {
   const totals = Array.from({ length: 24 }, () => 0);
-  const cutoff = shiftDateKey(todayKey, -(rangeDays - 1));
+  const cutoff = resolveAnalyticsCutoff(rangeOrStartDate, todayKey);
   let contributingDays = 0;
 
   for (const record of Object.values(activityMap)) {
@@ -519,11 +540,11 @@ export function computeHourlyProfile(
 
 export function computeWeekdayProfile(
   activityMap: ActivityMap,
-  rangeDays: number,
+  rangeOrStartDate: number | string,
   todayKey: string,
   lang: AppLanguage = 'vi'
 ): WeekdayBucket[] {
-  const cutoff = shiftDateKey(todayKey, -(rangeDays - 1));
+  const cutoff = resolveAnalyticsCutoff(rangeOrStartDate, todayKey);
   const totals = Array.from({ length: 7 }, () => 0);
   const counts = Array.from({ length: 7 }, () => 0);
 
@@ -553,10 +574,10 @@ export function computeWeekdayProfile(
 
 export function computeFocusSummary(
   activityMap: ActivityMap,
-  rangeDays: number,
+  rangeOrStartDate: number | string,
   todayKey: string
 ): FocusSummary {
-  const cutoff = shiftDateKey(todayKey, -(rangeDays - 1));
+  const cutoff = resolveAnalyticsCutoff(rangeOrStartDate, todayKey);
   let totalActiveSeconds = 0;
   let totalIdleSeconds = 0;
   let activeDaysCount = 0;

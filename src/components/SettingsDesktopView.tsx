@@ -8,7 +8,6 @@ interface SettingsDesktopViewProps {
   settings: AppSettings;
   dataDir: string;
   notesDir: string;
-  runtimeMode?: 'electron' | 'local-server' | 'browser-local';
   onUpdateSettings: (partial: Partial<AppSettings>) => Promise<void>;
 }
 
