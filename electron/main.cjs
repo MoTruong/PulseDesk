@@ -145,10 +145,30 @@ function applyAutoStartSetting(enabled) {
   }
 }
 
+function resolveAssetPath(filename) {
+  const defaultPath = path.join(__dirname, filename);
+  const unpackedPath = defaultPath.replace(
+    `${path.sep}app.asar${path.sep}`,
+    `${path.sep}app.asar.unpacked${path.sep}`
+  );
+  if (unpackedPath !== defaultPath && fs.existsSync(unpackedPath)) {
+    return unpackedPath;
+  }
+  return defaultPath;
+}
+
 function createTrayIcon() {
-  // Crisp PulseDesk 3x3 activity grid + emerald pulse waveform icon
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#1b1b1b"/><rect x="4" y="4" width="6.5" height="6.5" rx="1.5" fill="#17963a"/><rect x="12.75" y="4" width="6.5" height="6.5" rx="1.5" fill="#28c244"/><rect x="21.5" y="4" width="6.5" height="6.5" rx="1.5" fill="#7fe18b"/><rect x="4" y="21.5" width="6.5" height="6.5" rx="1.5" fill="#0e5a26"/><rect x="12.75" y="21.5" width="6.5" height="6.5" rx="1.5" fill="#17963a"/><rect x="21.5" y="21.5" width="6.5" height="6.5" rx="1.5" fill="#28c244"/><path d="M4 16h7l2.5-5.5 4 11 2.5-5.5H28" fill="none" stroke="#7fe18b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  return nativeImage.createFromDataURL(`data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`);
+  const iconPath = resolveAssetPath('tray-icon.png');
+  // On Linux (GNOME AppIndicator / StatusNotifierItem), passing a real unpacked
+  // PNG path or non-empty NativeImage is required; SVG data URLs render empty (...).
+  const img = nativeImage.createFromPath(iconPath);
+  if (process.platform === 'darwin') {
+    return img.resize({ width: 18, height: 18, quality: 'best' });
+  }
+  if (process.platform === 'linux') {
+    return iconPath;
+  }
+  return img.resize({ width: 22, height: 22, quality: 'best' });
 }
 
 function createWindow(settings) {
@@ -158,6 +178,7 @@ function createWindow(settings) {
     minWidth: 920,
     minHeight: 620,
     backgroundColor: '#171717',
+    icon: resolveAssetPath('app-icon.png'),
     title: 'PulseDesk — Theo dõi thời gian hoạt động',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
