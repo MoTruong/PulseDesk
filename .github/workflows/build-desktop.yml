@@ -41,17 +41,19 @@ jobs:
 
       - name: Install project dependencies
         shell: bash
-        run: npm install
+        run: npm install --legacy-peer-deps
 
-      - name: Run type-check and unit tests
+      - name: Type-check
         shell: bash
-        run: |
-          npm run lint
-          npx tsx --test src/utils/activityStats.test.ts
+        run: npm run lint
+
+      - name: Run unit tests
+        shell: bash
+        run: npx --no-install tsx --test src/utils/activityStats.test.ts
 
       - name: Install Electron packaging tools
         shell: bash
-        run: npm install --save-dev electron electron-builder
+        run: npm install --save-dev --legacy-peer-deps electron electron-builder
 
       - name: Build ${{ matrix.platform }} installer
         shell: bash
