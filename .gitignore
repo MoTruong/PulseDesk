@@ -1,8 +1,5 @@
 node_modules/
-build/*
-!build/icon.png
-!build/icons/
-!build/icons/*.png
+build/
 dist/
 release/
 data/

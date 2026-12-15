@@ -2,7 +2,7 @@ appId: vn.pulsedesk.activitytracker
 productName: PulseDesk
 npmRebuild: false
 directories:
-  buildResources: build
+  buildResources: desktop-icons
   output: release
 files:
   - dist/**/*
@@ -14,19 +14,18 @@ asarUnpack:
 artifactName: PulseDesk-${version}-${os}-${arch}.${ext}
 linux:
   maintainer: PulseDesk <pulsedesk@users.noreply.github.com>
-  icon: build/icons
+  icon: desktop-icons/icons
   target:
-    - AppImage
     - deb
   category: Utility
 mac:
-  icon: build/icon.png
+  icon: desktop-icons/icon.png
   target:
     - dmg
   category: public.app-category.productivity
   identity: null
 win:
-  icon: build/icon.png
+  icon: desktop-icons/icon.png
   target:
     - nsis
 nsis:

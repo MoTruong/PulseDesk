@@ -59,7 +59,9 @@ jobs:
         shell: bash
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
-        run: npm run ${{ matrix.build_script }}
+        run: |
+          test -f desktop-icons/icon.png && test -f desktop-icons/icons/512x512.png
+          npm run ${{ matrix.build_script }}
 
       - name: Upload installer artifacts
         uses: actions/upload-artifact@v4
@@ -68,7 +70,6 @@ jobs:
           path: |
             release/*.exe
             release/*.dmg
-            release/*.AppImage
             release/*.deb
           if-no-files-found: error
           retention-days: 30
@@ -92,7 +93,6 @@ jobs:
           files: |
             artifacts/*.exe
             artifacts/*.dmg
-            artifacts/*.AppImage
             artifacts/*.deb
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

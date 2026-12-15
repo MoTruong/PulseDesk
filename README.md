@@ -10,7 +10,7 @@ Dự án đã tích hợp sẵn workflow tại `.github/workflows/build-desktop.
 
 - **Windows:** tệp cài đặt `.exe` (NSIS Installer)
 - **macOS:** tệp cài đặt `.dmg`
-- **Linux:** tệp chạy trực tiếp `.AppImage` và gói cài `.deb`
+- **Linux:** gói cài đặt `.deb`
 
 ### Bước 1: Đẩy mã nguồn lên GitHub
 
@@ -39,7 +39,7 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-3. Sau khoảng 5–10 phút, mở mục **Releases** trên trang GitHub của dự án — bạn sẽ thấy trang phát hành **v1.0.0** đính kèm đầy đủ 4 tệp cài đặt (`.exe`, `.dmg`, `.AppImage`, `.deb`) sẵn sàng để mọi người bấm tải về dùng ngay.
+3. Sau khoảng 5–10 phút, mở mục **Releases** trên trang GitHub của dự án — bạn sẽ thấy trang phát hành **v1.0.0** đính kèm đầy đủ 3 tệp cài đặt (`.exe`, `.dmg`, `.deb`) sẵn sàng để mọi người bấm tải về dùng ngay.
 
 *(Nếu lần đầu gặp lỗi quyền tạo Release, vào **Settings → Actions → General → Workflow permissions** trên GitHub và chọn **Read and write permissions**.)*
 
@@ -68,7 +68,7 @@ npm run desktop:dev
 ### Tự đóng gói bộ cài trên máy của bạn
 
 ```bash
-# Linux (.AppImage & .deb)
+# Linux (.deb)
 npm run desktop:build:linux
 
 # macOS (.dmg)
