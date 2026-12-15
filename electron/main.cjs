@@ -203,31 +203,59 @@ function createWindow(settings) {
   });
 }
 
+function showAndFocusMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) {
+    mainWindow.restore();
+  }
+  if (!mainWindow.isVisible()) {
+    mainWindow.show();
+  }
+  mainWindow.focus();
+}
+
 function setupTray() {
+  if (tray && !tray.isDestroyed()) return;
   tray = new Tray(createTrayIcon());
   tray.setToolTip('PulseDesk — Nhấn để xem hoạt động hôm nay');
 
   const toggleWindow = () => {
-    if (!mainWindow) return;
+    if (!mainWindow || mainWindow.isDestroyed()) return;
     if (mainWindow.isVisible()) {
       mainWindow.hide();
     } else {
-      mainWindow.show();
-      mainWindow.focus();
+      showAndFocusMainWindow();
     }
   };
 
   tray.on('click', toggleWindow);
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: 'Mở PulseDesk', click: () => { mainWindow?.show(); mainWindow?.focus(); } },
+      { label: 'Mở PulseDesk', click: showAndFocusMainWindow },
       { type: 'separator' },
       { label: 'Thoát hoàn toàn', click: () => { isQuitting = true; app.quit(); } },
     ])
   );
 }
 
-app.whenReady().then(() => {
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    showAndFocusMainWindow();
+  });
+
+  app.on('before-quit', () => {
+    isQuitting = true;
+    if (tray && !tray.isDestroyed()) {
+      tray.destroy();
+      tray = null;
+    }
+  });
+
+  app.whenReady().then(() => {
   const paths = getStoragePaths();
   const rawSettings = readJson(paths.settingsFile, {});
   let settings = {
@@ -356,11 +384,10 @@ app.whenReady().then(() => {
     return powerMonitor.getSystemIdleTime();
   });
 
-  ipcMain.handle('pulsedesk:openNotesFolder', () => shell.openPath(paths.notesDir));
-});
+    ipcMain.handle('pulsedesk:openNotesFolder', () => shell.openPath(paths.notesDir));
+  });
 
-app.on('activate', () => {
-  if (mainWindow) {
-    mainWindow.show();
-  }
-});
+  app.on('activate', () => {
+    showAndFocusMainWindow();
+  });
+}

@@ -14,18 +14,23 @@ asarUnpack:
 artifactName: PulseDesk-${version}-${os}-${arch}.${ext}
 linux:
   maintainer: PulseDesk <pulsedesk@users.noreply.github.com>
-  icon: desktop-icons/icons
+  icon: icons
   target:
     - deb
   category: Utility
+  desktop:
+    entry:
+      Name: PulseDesk
+      Comment: Offline computer activity tracker and daily .txt notes
+      StartupWMClass: pulsedesk-activity-tracker
 mac:
-  icon: desktop-icons/icon.png
+  icon: icon.png
   target:
     - dmg
   category: public.app-category.productivity
   identity: null
 win:
-  icon: desktop-icons/icon.png
+  icon: icon.png
   target:
     - nsis
 nsis:

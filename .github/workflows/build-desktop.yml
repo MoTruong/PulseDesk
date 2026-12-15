@@ -62,6 +62,13 @@ jobs:
         run: |
           test -f desktop-icons/icon.png && test -f desktop-icons/icons/512x512.png
           npm run ${{ matrix.build_script }}
+          if [ "${{ matrix.platform }}" = "linux" ]; then
+            echo "=== Checking icons inside .deb ==="
+            dpkg-deb -c release/*.deb | grep -E "icons/hicolor|\.desktop"
+            ICON_SIZE=$(dpkg-deb -c release/*.deb | awk '/512x512\/apps\/.*\.png$/ {print $3; exit}')
+            echo "Packaged 512x512 icon bytes: ${ICON_SIZE}"
+            test -n "$ICON_SIZE" && [ "$ICON_SIZE" -gt 100000 ]
+          fi
 
       - name: Upload installer artifacts
         uses: actions/upload-artifact@v4
