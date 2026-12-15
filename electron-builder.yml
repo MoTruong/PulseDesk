@@ -15,6 +15,7 @@ artifactName: PulseDesk-${version}-${os}-${arch}.${ext}
 linux:
   maintainer: PulseDesk <pulsedesk@users.noreply.github.com>
   icon: icons
+  syncDesktopName: true
   target:
     - deb
   category: Utility

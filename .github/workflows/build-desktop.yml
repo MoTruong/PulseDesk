@@ -64,8 +64,9 @@ jobs:
           npm run ${{ matrix.build_script }}
           if [ "${{ matrix.platform }}" = "linux" ]; then
             echo "=== Checking icons inside .deb ==="
-            dpkg-deb -c release/*.deb | grep -E "icons/hicolor|\.desktop"
-            ICON_SIZE=$(dpkg-deb -c release/*.deb | awk '/512x512\/apps\/.*\.png$/ {print $3; exit}')
+            DEB_CONTENTS=$(dpkg-deb -c release/*.deb)
+            printf '%s\n' "$DEB_CONTENTS" | grep -E "icons/hicolor|\.desktop"
+            ICON_SIZE=$(printf '%s\n' "$DEB_CONTENTS" | awk '/512x512\/apps\/.*\.png$/ {print $3}')
             echo "Packaged 512x512 icon bytes: ${ICON_SIZE}"
             test -n "$ICON_SIZE" && [ "$ICON_SIZE" -gt 100000 ]
           fi
