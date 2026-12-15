@@ -1,5 +1,7 @@
 {
   "name": "pulsedesk-activity-tracker",
+  "description": "Offline desktop activity tracker with a contribution-style heatmap, real input idle detection, time analytics, and daily local .txt notes.",
+  "author": "PulseDesk <pulsedesk@users.noreply.github.com>",
   "private": true,
   "version": "1.0.0",
   "type": "module",

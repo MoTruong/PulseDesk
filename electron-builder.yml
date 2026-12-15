@@ -1,5 +1,6 @@
 appId: vn.pulsedesk.activitytracker
 productName: PulseDesk
+npmRebuild: false
 directories:
   output: release
 files:
@@ -8,6 +9,7 @@ files:
   - package.json
 artifactName: PulseDesk-${version}-${os}-${arch}.${ext}
 linux:
+  maintainer: PulseDesk <pulsedesk@users.noreply.github.com>
   target:
     - AppImage
     - deb

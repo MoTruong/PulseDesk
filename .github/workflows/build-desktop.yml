@@ -38,20 +38,23 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - name: Install project dependencies
+        shell: bash
         run: npm install
 
       - name: Run type-check and unit tests
+        shell: bash
         run: |
           npm run lint
           npx tsx --test src/utils/activityStats.test.ts
 
       - name: Install Electron packaging tools
-        run: npm install --no-save electron electron-builder
+        shell: bash
+        run: npm install --save-dev electron electron-builder
 
       - name: Build ${{ matrix.platform }} installer
+        shell: bash
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
         run: npm run ${{ matrix.build_script }}
