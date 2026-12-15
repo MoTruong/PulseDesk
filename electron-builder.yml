@@ -1,0 +1,25 @@
+appId: vn.pulsedesk.activitytracker
+productName: PulseDesk
+directories:
+  output: release
+files:
+  - dist/**/*
+  - electron/**/*
+  - package.json
+artifactName: PulseDesk-${version}-${os}-${arch}.${ext}
+linux:
+  target:
+    - AppImage
+    - deb
+  category: Utility
+mac:
+  target:
+    - dmg
+  category: public.app-category.productivity
+  identity: null
+win:
+  target:
+    - nsis
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true

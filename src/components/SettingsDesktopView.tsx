@@ -1,0 +1,275 @@
+import { useState } from 'react';
+import { Check, FolderOpen, Languages } from 'lucide-react';
+import type { AppLanguage, AppSettings } from '../types/activity';
+import { getTranslations } from '../utils/i18n';
+import { BrandLogo } from './BrandLogo';
+
+interface SettingsDesktopViewProps {
+  settings: AppSettings;
+  dataDir: string;
+  notesDir: string;
+  runtimeMode?: 'electron' | 'local-server' | 'browser-local';
+  onUpdateSettings: (partial: Partial<AppSettings>) => Promise<void>;
+}
+
+const LANGUAGE_OPTIONS: Array<{ value: AppLanguage; label: string }> = [
+  { value: 'vi', label: 'Tiếng Việt' },
+  { value: 'en', label: 'English' },
+];
+
+export function SettingsDesktopView({
+  settings,
+  dataDir,
+  notesDir,
+  onUpdateSettings,
+}: SettingsDesktopViewProps) {
+  const [savedFlag, setSavedFlag] = useState(false);
+
+  const t = getTranslations(settings.language).settings;
+
+  const idleThresholds = [
+    { seconds: 15, label: t.idleOptions.s15 },
+    { seconds: 60, label: t.idleOptions.s60 },
+    { seconds: 180, label: t.idleOptions.s180 },
+    { seconds: 300, label: t.idleOptions.s300 },
+    { seconds: 600, label: t.idleOptions.s600 },
+  ];
+
+  const dailyGoals = [
+    { minutes: 120, label: t.goalOption(2) },
+    { minutes: 240, label: t.goalOption(4) },
+    { minutes: 360, label: t.goalOption(6) },
+    { minutes: 480, label: t.goalOption(8) },
+  ];
+
+  const handlePatch = async (partial: Partial<AppSettings>) => {
+    await onUpdateSettings(partial);
+    setSavedFlag(true);
+    window.setTimeout(() => setSavedFlag(false), 2200);
+  };
+
+  return (
+    <div className="space-y-6 max-w-4xl">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-semibold text-[#f2f2f2] tracking-tight">
+            {t.heading}
+          </h2>
+          <p className="mt-1 text-sm text-[#8c8c8c]">{t.subtitle}</p>
+        </div>
+
+        {savedFlag && (
+          <span className="inline-flex items-center gap-1.5 text-xs text-[#28c244]">
+            <Check className="w-3.5 h-3.5" aria-hidden="true" />
+            {t.savedNotice}
+          </span>
+        )}
+      </div>
+
+      {/* PulseDesk Brand Identity Card */}
+      <section className="rounded-xl bg-[#212121] border border-[#2f2f2f] p-5 flex flex-col sm:flex-row sm:items-center gap-4">
+        <BrandLogo size="lg" />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+            <h3 className="text-base font-bold text-[#f2f2f2] tracking-tight">
+              PulseDesk
+            </h3>
+            <span className="text-xs font-mono text-[#28c244]">
+              {t.brandCardTagline}
+            </span>
+          </div>
+          <p className="mt-1 text-xs font-medium text-[#d4d4d4]">
+            {t.brandCardTitle}
+          </p>
+          <p className="mt-0.5 text-xs text-[#8c8c8c] leading-relaxed">
+            {t.brandCardDesc}
+          </p>
+        </div>
+      </section>
+
+      {/* Language, Tracking & Idle Detection Settings */}
+      <section className="rounded-xl bg-[#212121] border border-[#2f2f2f] divide-y divide-[#2b2b2b]">
+        {/* Language Switcher */}
+        <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <Languages className="w-4 h-4 text-[#28c244] shrink-0" aria-hidden="true" />
+              <span className="text-sm font-medium text-[#f2f2f2]">
+                {t.languageTitle}
+              </span>
+            </div>
+            <p className="mt-0.5 text-xs text-[#8c8c8c]">{t.languageDesc}</p>
+          </div>
+          <div
+            role="radiogroup"
+            aria-label={t.languageAria}
+            className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#181818] border border-[#383838] shrink-0 self-start sm:self-auto"
+          >
+            {LANGUAGE_OPTIONS.map((opt) => {
+              const isSelected = settings.language === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  onClick={() => {
+                    if (!isSelected) {
+                      void handlePatch({ language: opt.value });
+                    }
+                  }}
+                  className={[
+                    'px-3.5 py-1.5 rounded-md text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer',
+                    isSelected
+                      ? 'bg-[#28c244] text-[#07190b] font-semibold'
+                      : 'text-[#a3a3a3] hover:text-[#f2f2f2] font-medium',
+                  ].join(' ')}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <label
+              htmlFor="idle-threshold-select"
+              className="text-sm font-medium text-[#f2f2f2]"
+            >
+              {t.idleThresholdTitle}
+            </label>
+            <p className="mt-0.5 text-xs text-[#8c8c8c]">{t.idleThresholdDesc}</p>
+          </div>
+          <select
+            id="idle-threshold-select"
+            value={settings.idleThresholdSeconds}
+            onChange={(e) =>
+              void handlePatch({ idleThresholdSeconds: Number(e.target.value) })
+            }
+            className="rounded-lg bg-[#181818] border border-[#383838] px-3 py-2 text-xs font-medium text-[#f2f2f2] focus:outline-none focus:border-[#28c244] shrink-0 cursor-pointer"
+          >
+            {idleThresholds.map((item) => (
+              <option key={item.seconds} value={item.seconds} className="bg-[#212121]">
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <label
+              htmlFor="daily-goal-select"
+              className="text-sm font-medium text-[#f2f2f2]"
+            >
+              {t.dailyGoalTitle}
+            </label>
+            <p className="mt-0.5 text-xs text-[#8c8c8c]">{t.dailyGoalDesc}</p>
+          </div>
+          <select
+            id="daily-goal-select"
+            value={settings.dailyGoalMinutes}
+            onChange={(e) =>
+              void handlePatch({ dailyGoalMinutes: Number(e.target.value) })
+            }
+            className="rounded-lg bg-[#181818] border border-[#383838] px-3 py-2 text-xs font-medium text-[#f2f2f2] focus:outline-none focus:border-[#28c244] shrink-0 cursor-pointer"
+          >
+            {dailyGoals.map((goal) => (
+              <option key={goal.minutes} value={goal.minutes} className="bg-[#212121]">
+                {goal.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Toggle rows */}
+        {[
+          {
+            key: 'launchAtStartup' as const,
+            title: t.toggles.launchAtStartupTitle,
+            desc: t.toggles.launchAtStartupDesc,
+          },
+          {
+            key: 'minimizeToTray' as const,
+            title: t.toggles.minimizeToTrayTitle,
+            desc: t.toggles.minimizeToTrayDesc,
+          },
+          {
+            key: 'pauseOnScreenLock' as const,
+            title: t.toggles.pauseOnScreenLockTitle,
+            desc: t.toggles.pauseOnScreenLockDesc,
+          },
+        ].map((item) => {
+          const checked = settings[item.key];
+          return (
+            <div
+              key={item.key}
+              className="p-5 flex items-center justify-between gap-4"
+            >
+              <div>
+                <p className="text-sm font-medium text-[#f2f2f2]">{item.title}</p>
+                <p className="mt-0.5 text-xs text-[#8c8c8c]">{item.desc}</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={checked}
+                aria-label={item.title}
+                onClick={() => void handlePatch({ [item.key]: !checked })}
+                className={[
+                  'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#28c244]',
+                  checked ? 'bg-[#28c244]' : 'bg-[#383838]',
+                ].join(' ')}
+              >
+                <span
+                  className={[
+                    'inline-block h-4 w-4 transform rounded-full bg-[#171717] transition-transform',
+                    checked ? 'translate-x-6' : 'translate-x-1',
+                  ].join(' ')}
+                />
+              </button>
+            </div>
+          );
+        })}
+      </section>
+
+      {/* Local Offline Storage Path */}
+      <section className="rounded-xl bg-[#212121] border border-[#2f2f2f] p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold text-[#f2f2f2]">
+              {t.storageTitle}
+            </h3>
+            <p className="mt-1 text-xs text-[#8c8c8c]">
+              {t.storageDescPrefix} <span className="font-mono">.txt</span>{' '}
+              {t.storageDescSuffix}
+            </p>
+          </div>
+          {window.pulseDeskDesktop?.openNotesFolder && (
+            <button
+              type="button"
+              onClick={() => void window.pulseDeskDesktop?.openNotesFolder()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium bg-[#2a2a2a] text-[#f2f2f2] border border-[#3a3a3a] hover:bg-[#333333] cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <FolderOpen className="w-3.5 h-3.5" aria-hidden="true" />
+              {t.openFolderBtn}
+            </button>
+          )}
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-mono">
+          <div className="rounded-lg bg-[#181818] border border-[#2c2c2c] p-3">
+            <p className="text-[#737373] font-sans mb-1">{t.activityDataLabel}</p>
+            <p className="text-[#d4d4d4] truncate">{dataDir}/activity-log.json</p>
+          </div>
+          <div className="rounded-lg bg-[#181818] border border-[#2c2c2c] p-3">
+            <p className="text-[#737373] font-sans mb-1">{t.notesFolderLabel}</p>
+            <p className="text-[#d4d4d4] truncate">{notesDir}/YYYY-MM-DD.txt</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
