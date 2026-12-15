@@ -43,8 +43,8 @@ export function DayInspectorPanel({
   const maxHourSeconds = Math.max(600, ...hourlyActive);
 
   return (
-    <div className="flex flex-col h-full rounded-xl bg-[#212121] border border-[#2f2f2f] p-5">
-      <div className="flex items-start justify-between gap-3 pb-3.5 border-b border-[#2b2b2b]">
+    <div className="flex flex-col h-full rounded-xl pd-card border p-5">
+      <div className="flex items-start justify-between gap-3 pb-3.5 border-b pd-divider">
         <div>
           <h3 className="text-sm font-semibold text-[#f2f2f2]">
             {t.titlePrefix} {formatDisplayDate(dateKey, language)}
@@ -61,7 +61,7 @@ export function DayInspectorPanel({
       </div>
 
       {/* Active vs Idle clean metric row */}
-      <div className="grid grid-cols-3 gap-4 py-4 border-b border-[#2b2b2b]">
+      <div className="grid grid-cols-3 gap-4 py-4 border-b pd-divider">
         <div>
           <p className="text-xs text-[#8c8c8c]">{t.realActive}</p>
           <p className="mt-1 text-lg font-semibold font-mono text-[#28c244] tabular-nums">
@@ -95,11 +95,11 @@ export function DayInspectorPanel({
         </div>
 
         {activeSeconds === 0 ? (
-          <div className="flex-1 min-h-[112px] flex items-center justify-center rounded-lg bg-[#191919] border border-[#2a2a2a] px-4 text-center">
+          <div className="flex-1 min-h-[112px] flex items-center justify-center rounded-lg pd-well-alt border px-4 text-center">
             <p className="text-xs text-[#737373]">{t.noData}</p>
           </div>
         ) : (
-          <div className="rounded-lg bg-[#191919] border border-[#2a2a2a] px-3 pt-4 pb-2.5">
+          <div className="rounded-lg pd-well-alt border px-3 pt-4 pb-2.5">
             <div className="flex items-end gap-[3px] h-[96px]">
               {hourlyActive.map((sec, hour) => {
                 const heightPct =
@@ -113,12 +113,16 @@ export function DayInspectorPanel({
                     className="flex-1 h-full flex items-end group"
                   >
                     <div
-                      style={{ height: `${heightPct}%` }}
+                      style={{
+                        height: `${heightPct}%`,
+                        backgroundColor:
+                          sec > 0 ? undefined : 'var(--pd-chart-empty, #2b2b2b)',
+                      }}
                       className={[
                         'w-full rounded-t-[2px] transition-colors duration-150',
                         sec > 0
                           ? 'bg-[#28c244] group-hover:bg-[#7fe18b]'
-                          : 'bg-[#2b2b2b]',
+                          : '',
                       ].join(' ')}
                     />
                   </div>
@@ -137,7 +141,7 @@ export function DayInspectorPanel({
       </div>
 
       {/* Real hardware interaction counts */}
-      <div className="pt-3.5 border-t border-[#2b2b2b] grid grid-cols-2 gap-4 text-xs">
+      <div className="pt-3.5 border-t pd-divider grid grid-cols-2 gap-4 text-xs">
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-[#a3a3a3]">
             <Keyboard className="w-3.5 h-3.5 text-[#737373]" aria-hidden="true" />

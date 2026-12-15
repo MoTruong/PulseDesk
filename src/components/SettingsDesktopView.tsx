@@ -1,15 +1,20 @@
 import { useState } from 'react';
-import { Check, Download, ExternalLink, FolderOpen, Languages, RefreshCw } from 'lucide-react';
+import { Check, Download, ExternalLink, FolderOpen, Languages, Palette, RefreshCw } from 'lucide-react';
 import type { AppLanguage, AppSettings, UpdateCheckResult } from '../types/activity';
 import { getTranslations } from '../utils/i18n';
 import { APP_VERSION, checkForAppUpdates, openExternalUrl } from '../services/localStore';
+import { AppearanceControls } from './AppearanceControls';
 import { BrandLogo } from './BrandLogo';
 
 interface SettingsDesktopViewProps {
   settings: AppSettings;
   dataDir: string;
   notesDir: string;
+  customWallpaperUrl: string | null;
+  onPreviewSettings: (partial: Partial<AppSettings>) => void;
   onUpdateSettings: (partial: Partial<AppSettings>) => Promise<void>;
+  onUploadWallpaper: (file: File) => Promise<void>;
+  onRemoveWallpaper: () => Promise<void>;
 }
 
 const LANGUAGE_OPTIONS: Array<{ value: AppLanguage; label: string }> = [
@@ -21,13 +26,19 @@ export function SettingsDesktopView({
   settings,
   dataDir,
   notesDir,
+  customWallpaperUrl,
+  onPreviewSettings,
   onUpdateSettings,
+  onUploadWallpaper,
+  onRemoveWallpaper,
 }: SettingsDesktopViewProps) {
   const [savedFlag, setSavedFlag] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
 
-  const t = getTranslations(settings.language).settings;
+  const bundle = getTranslations(settings.language);
+  const t = bundle.settings;
+  const tAppearance = bundle.appearance;
 
   const handleCheckUpdates = async () => {
     setCheckingUpdate(true);
@@ -79,7 +90,7 @@ export function SettingsDesktopView({
       </div>
 
       {/* PulseDesk Brand Identity Card */}
-      <section className="rounded-xl bg-[#212121] border border-[#2f2f2f] p-5 space-y-4">
+      <section className="rounded-xl pd-card border p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center gap-4">
           <BrandLogo size="lg" />
           <div className="min-w-0 flex-1">
@@ -104,7 +115,7 @@ export function SettingsDesktopView({
               type="button"
               onClick={() => void handleCheckUpdates()}
               disabled={checkingUpdate}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium bg-[#2a2a2a] text-[#f2f2f2] border border-[#3a3a3a] hover:bg-[#333333] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium pd-control text-[#f2f2f2] border disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 ${checkingUpdate ? 'animate-spin text-[#28c244]' : ''}`}
@@ -117,7 +128,7 @@ export function SettingsDesktopView({
         </div>
 
         {updateResult && updateResult.status === 'up-to-date' && (
-          <div className="rounded-lg bg-[#181818] border border-[#2c2c2c] px-3.5 py-2.5 flex items-center gap-2 text-xs text-[#28c244]">
+          <div className="rounded-lg pd-well border px-3.5 py-2.5 flex items-center gap-2 text-xs text-[#28c244]">
             <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{t.updates.upToDate(updateResult.currentVersion)}</span>
           </div>
@@ -166,7 +177,7 @@ export function SettingsDesktopView({
         )}
 
         {updateResult && updateResult.status === 'error' && (
-          <div className="rounded-lg bg-[#181818] border border-[#3a3022] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="rounded-lg pd-well border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
             <span className="text-[#d97706]">
               {updateResult.errorCode === 'rate-limited'
                 ? t.updates.rateLimitedMessage
@@ -175,7 +186,7 @@ export function SettingsDesktopView({
             <button
               type="button"
               onClick={() => void openExternalUrl(updateResult.releaseUrl)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-[#2a2a2a] text-[#e5e5e5] border border-[#383838] hover:bg-[#323232] whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium pd-control text-[#e5e5e5] border whitespace-nowrap cursor-pointer"
             >
               <ExternalLink className="w-3 h-3" aria-hidden="true" />
               {t.updates.openReleasesBtn}
@@ -184,8 +195,31 @@ export function SettingsDesktopView({
         )}
       </section>
 
+      {/* Appearance & Wallpaper (Frosted Glass) */}
+      <section className="rounded-xl pd-card border p-5 space-y-4">
+        <div className="pb-3.5 border-b pd-divider">
+          <div className="flex items-center gap-2">
+            <Palette className="w-4 h-4 text-[#28c244] shrink-0" aria-hidden="true" />
+            <h3 className="text-sm font-semibold text-[#f2f2f2]">
+              {tAppearance.title}
+            </h3>
+          </div>
+          <p className="mt-1 text-xs text-[#8c8c8c]">{tAppearance.subtitle}</p>
+        </div>
+
+        <AppearanceControls
+          settings={settings}
+          customWallpaperUrl={customWallpaperUrl}
+          language={settings.language}
+          onPreviewSettings={onPreviewSettings}
+          onCommitSettings={handlePatch}
+          onUploadWallpaper={onUploadWallpaper}
+          onRemoveWallpaper={onRemoveWallpaper}
+        />
+      </section>
+
       {/* Language, Tracking & Idle Detection Settings */}
-      <section className="rounded-xl bg-[#212121] border border-[#2f2f2f] divide-y divide-[#2b2b2b]">
+      <section className="rounded-xl pd-card border divide-y pd-divide-y">
         {/* Language Switcher */}
         <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="min-w-0">
@@ -200,7 +234,7 @@ export function SettingsDesktopView({
           <div
             role="radiogroup"
             aria-label={t.languageAria}
-            className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#181818] border border-[#383838] shrink-0 self-start sm:self-auto"
+            className="inline-flex items-center gap-1 p-1 rounded-lg pd-well border shrink-0 self-start sm:self-auto"
           >
             {LANGUAGE_OPTIONS.map((opt) => {
               const isSelected = settings.language === opt.value;
@@ -245,7 +279,7 @@ export function SettingsDesktopView({
             onChange={(e) =>
               void handlePatch({ idleThresholdSeconds: Number(e.target.value) })
             }
-            className="rounded-lg bg-[#181818] border border-[#383838] px-3 py-2 text-xs font-medium text-[#f2f2f2] focus:outline-none focus:border-[#28c244] shrink-0 cursor-pointer"
+            className="rounded-lg pd-well border px-3 py-2 text-xs font-medium text-[#f2f2f2] focus:outline-none focus:border-[#28c244] shrink-0 cursor-pointer"
           >
             {idleThresholds.map((item) => (
               <option key={item.seconds} value={item.seconds} className="bg-[#212121]">
@@ -271,7 +305,7 @@ export function SettingsDesktopView({
             onChange={(e) =>
               void handlePatch({ dailyGoalMinutes: Number(e.target.value) })
             }
-            className="rounded-lg bg-[#181818] border border-[#383838] px-3 py-2 text-xs font-medium text-[#f2f2f2] focus:outline-none focus:border-[#28c244] shrink-0 cursor-pointer"
+            className="rounded-lg pd-well border px-3 py-2 text-xs font-medium text-[#f2f2f2] focus:outline-none focus:border-[#28c244] shrink-0 cursor-pointer"
           >
             {dailyGoals.map((goal) => (
               <option key={goal.minutes} value={goal.minutes} className="bg-[#212121]">
@@ -333,7 +367,7 @@ export function SettingsDesktopView({
       </section>
 
       {/* Local Offline Storage Path */}
-      <section className="rounded-xl bg-[#212121] border border-[#2f2f2f] p-5">
+      <section className="rounded-xl pd-card border p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-semibold text-[#f2f2f2]">
@@ -348,7 +382,7 @@ export function SettingsDesktopView({
             <button
               type="button"
               onClick={() => void window.pulseDeskDesktop?.openNotesFolder()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium bg-[#2a2a2a] text-[#f2f2f2] border border-[#3a3a3a] hover:bg-[#333333] cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium pd-control text-[#f2f2f2] border cursor-pointer whitespace-nowrap shrink-0"
             >
               <FolderOpen className="w-3.5 h-3.5" aria-hidden="true" />
               {t.openFolderBtn}
@@ -357,11 +391,11 @@ export function SettingsDesktopView({
         </div>
 
         <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-mono">
-          <div className="rounded-lg bg-[#181818] border border-[#2c2c2c] p-3">
+          <div className="rounded-lg pd-well border p-3">
             <p className="text-[#737373] font-sans mb-1">{t.activityDataLabel}</p>
             <p className="text-[#d4d4d4] truncate">{dataDir}/activity-log.json</p>
           </div>
-          <div className="rounded-lg bg-[#181818] border border-[#2c2c2c] p-3">
+          <div className="rounded-lg pd-well border p-3">
             <p className="text-[#737373] font-sans mb-1">{t.notesFolderLabel}</p>
             <p className="text-[#d4d4d4] truncate">{notesDir}/YYYY-MM-DD.txt</p>
           </div>

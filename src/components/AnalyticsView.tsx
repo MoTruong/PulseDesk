@@ -115,7 +115,7 @@ export const AnalyticsView = memo(function AnalyticsView({
         <div
           role="tablist"
           aria-label={t.rangeTablistAria}
-          className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#212121] border border-[#2f2f2f]"
+          className="inline-flex items-center gap-1 p-1 rounded-lg pd-card border"
         >
           {rangeOptions.map((opt) => {
             const active = opt.value === range;
@@ -144,7 +144,7 @@ export const AnalyticsView = memo(function AnalyticsView({
       </div>
 
       {/* 4-column summary strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 rounded-xl bg-[#212121] border border-[#2f2f2f] divide-y sm:divide-y-0 sm:divide-x divide-[#2b2b2b]">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 rounded-xl pd-card border divide-y sm:divide-y-0 sm:divide-x pd-divide-y pd-sm-divide-x">
         <div className="p-5">
           <p className="text-xs text-[#8c8c8c]">{t.totalActive}</p>
           <p className="mt-2 text-2xl font-semibold font-mono text-[#f2f2f2] tabular-nums">
@@ -194,7 +194,7 @@ export const AnalyticsView = memo(function AnalyticsView({
       </div>
 
       {/* Primary Stacked Bar Chart: Active vs Idle */}
-      <section className="rounded-xl bg-[#212121] border border-[#2f2f2f] p-5 sm:p-6">
+      <section className="rounded-xl pd-card border p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <div>
             <h3 className="text-sm font-semibold text-[#f2f2f2]">
@@ -230,7 +230,7 @@ export const AnalyticsView = memo(function AnalyticsView({
           </div>
         </div>
 
-        <div className="h-[220px] flex items-end gap-1.5 sm:gap-2.5 pt-4 border-b border-[#2b2b2b] pb-2">
+        <div className="h-[220px] flex items-end gap-1.5 sm:gap-2.5 pt-4 border-b pd-divider pb-2">
           {series.map((pt, idx) => {
             const activePct = Math.round((pt.activeSeconds / maxBarTotal) * 100);
             const idlePct = Math.round((pt.idleSeconds / maxBarTotal) * 100);
@@ -258,6 +258,8 @@ export const AnalyticsView = memo(function AnalyticsView({
                   <div
                     style={{
                       height: `${pt.activeSeconds > 0 ? Math.max(4, activePct) : 2}%`,
+                      backgroundColor:
+                        pt.activeSeconds > 0 ? undefined : 'var(--pd-chart-empty, #2b2b2b)',
                     }}
                     className={[
                       'w-full rounded-t-[3px] transition-colors',
@@ -265,7 +267,7 @@ export const AnalyticsView = memo(function AnalyticsView({
                         ? isHovered
                           ? 'bg-[#7fe18b]'
                           : 'bg-[#28c244]'
-                        : 'bg-[#2b2b2b]',
+                        : '',
                     ].join(' ')}
                   />
                 </div>
@@ -286,7 +288,7 @@ export const AnalyticsView = memo(function AnalyticsView({
       {/* Secondary 2-Column Analytics: 24-Hour Circadian + Weekday & Input Profile */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
         {/* 24-Hour Circadian Profile */}
-        <section className="rounded-xl bg-[#212121] border border-[#2f2f2f] p-5 flex flex-col justify-between">
+        <section className="rounded-xl pd-card border p-5 flex flex-col justify-between">
           <div>
             <h3 className="text-sm font-semibold text-[#f2f2f2]">
               {t.circadianTitle}
@@ -312,14 +314,20 @@ export const AnalyticsView = memo(function AnalyticsView({
                     className="flex-1 h-full flex items-end group"
                   >
                     <div
-                      style={{ height: `${pct}%` }}
+                      style={{
+                        height: `${pct}%`,
+                        backgroundColor:
+                          isPeak || bucket.averageMinutes > 0
+                            ? undefined
+                            : 'var(--pd-chart-empty, #2c2c2c)',
+                      }}
                       className={[
                         'w-full rounded-t-[2px] transition-colors',
                         isPeak
                           ? 'bg-[#7fe18b]'
                           : bucket.averageMinutes > 0
                             ? 'bg-[#17963a] group-hover:bg-[#28c244]'
-                            : 'bg-[#2c2c2c]',
+                            : '',
                       ].join(' ')}
                     />
                   </div>
@@ -335,7 +343,7 @@ export const AnalyticsView = memo(function AnalyticsView({
             </div>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-[#2b2b2b] flex items-center justify-between text-xs text-[#8c8c8c]">
+          <div className="mt-4 pt-3 border-t pd-divider flex items-center justify-between text-xs text-[#8c8c8c]">
             <span>{t.circadianPeriods}</span>
             <span className="font-mono text-[#d4d4d4] tabular-nums">
               {t.peakLabel} {summary.peakHour !== null ? `${summary.peakHour}h` : '--'}
@@ -344,7 +352,7 @@ export const AnalyticsView = memo(function AnalyticsView({
         </section>
 
         {/* Weekday Profile + Input Hardware Ratio */}
-        <section className="rounded-xl bg-[#212121] border border-[#2f2f2f] p-5 flex flex-col justify-between gap-5">
+        <section className="rounded-xl pd-card border p-5 flex flex-col justify-between gap-5">
           <div>
             <h3 className="text-sm font-semibold text-[#f2f2f2]">
               {t.weekdayTitle}
@@ -362,7 +370,10 @@ export const AnalyticsView = memo(function AnalyticsView({
                     <span className="w-8 font-mono text-[#a3a3a3] shrink-0">
                       {w.label}
                     </span>
-                    <div className="flex-1 h-2.5 rounded-sm bg-[#2b2b2b] overflow-hidden">
+                    <div
+                      style={{ backgroundColor: 'var(--pd-chart-empty, #2b2b2b)' }}
+                      className="flex-1 h-2.5 rounded-sm overflow-hidden"
+                    >
                       <div
                         style={{ width: `${widthPct}%` }}
                         className="h-full bg-[#28c244] rounded-sm"
@@ -377,7 +388,7 @@ export const AnalyticsView = memo(function AnalyticsView({
             </div>
           </div>
 
-          <div className="pt-4 border-t border-[#2b2b2b]">
+          <div className="pt-4 border-t pd-divider">
             <div className="flex items-center justify-between text-xs mb-2">
               <span className="font-medium text-[#d4d4d4]">
                 {t.inputRatioTitle}
@@ -386,7 +397,10 @@ export const AnalyticsView = memo(function AnalyticsView({
                 {t.keyboardLabel} {keyboardShare}% · {t.mouseLabel} {mouseShare}%
               </span>
             </div>
-            <div className="h-2.5 w-full rounded-sm bg-[#2b2b2b] overflow-hidden flex">
+            <div
+              style={{ backgroundColor: 'var(--pd-chart-empty, #2b2b2b)' }}
+              className="h-2.5 w-full rounded-sm overflow-hidden flex"
+            >
               <div
                 style={{ width: `${keyboardShare}%` }}
                 className="h-full bg-[#28c244]"
