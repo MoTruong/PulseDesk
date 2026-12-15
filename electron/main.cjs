@@ -31,6 +31,7 @@ const {
   writeJsonAtomic,
   writeNote,
 } = require('./storage.cjs');
+const { checkForUpdates, isAllowedExternalUrl } = require('./updater.cjs');
 
 let mainWindow = null;
 let tray = null;
@@ -269,6 +270,19 @@ if (!gotSingleInstanceLock) {
   });
 
     ipcMain.handle('pulsedesk:openNotesFolder', () => shell.openPath(paths.notesDir));
+    ipcMain.handle('pulsedesk:checkForUpdates', () =>
+      checkForUpdates({
+        currentVersion: app.getVersion(),
+        platform: process.platform,
+        arch: process.arch,
+      })
+    );
+    ipcMain.handle('pulsedesk:openExternal', (_e, url) => {
+      if (!isAllowedExternalUrl(url)) {
+        throw new Error('Blocked external URL');
+      }
+      return shell.openExternal(url);
+    });
   });
 
   app.on('activate', () => {

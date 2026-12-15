@@ -16,11 +16,20 @@ import {
   writeJsonAtomic,
   writeNote,
 } from './electron/storage.cjs';
+import { checkForUpdates } from './electron/updater.cjs';
 import { generateInitialSeedData } from './src/utils/activityStats';
 
 const PORT = 3000;
 const HOST = process.env.HOST || '127.0.0.1';
 const ROOT_DIR = process.cwd();
+const APP_VERSION: string = (() => {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.resolve(ROOT_DIR, 'package.json'), 'utf-8'));
+    return typeof pkg?.version === 'string' ? pkg.version : '1.0.0';
+  } catch {
+    return '1.0.0';
+  }
+})();
 const DATA_DIR = path.resolve(ROOT_DIR, 'data');
 const NOTES_DIR = path.resolve(DATA_DIR, 'notes');
 const ACTIVITY_FILE = path.resolve(DATA_DIR, 'activity-log.json');
@@ -150,6 +159,11 @@ async function startServer(): Promise<void> {
     } catch {
       res.status(500).json({ error: 'Không thể lưu cấu hình cục bộ.' });
     }
+  });
+
+  app.get('/api/updates/check', async (_req, res) => {
+    const result = await checkForUpdates({ currentVersion: APP_VERSION });
+    res.json(result);
   });
 
   const isProd = process.env.NODE_ENV === 'production';

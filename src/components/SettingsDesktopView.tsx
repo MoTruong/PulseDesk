@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Check, FolderOpen, Languages } from 'lucide-react';
-import type { AppLanguage, AppSettings } from '../types/activity';
+import { Check, Download, ExternalLink, FolderOpen, Languages, RefreshCw } from 'lucide-react';
+import type { AppLanguage, AppSettings, UpdateCheckResult } from '../types/activity';
 import { getTranslations } from '../utils/i18n';
+import { APP_VERSION, checkForAppUpdates, openExternalUrl } from '../services/localStore';
 import { BrandLogo } from './BrandLogo';
 
 interface SettingsDesktopViewProps {
@@ -23,8 +24,20 @@ export function SettingsDesktopView({
   onUpdateSettings,
 }: SettingsDesktopViewProps) {
   const [savedFlag, setSavedFlag] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
 
   const t = getTranslations(settings.language).settings;
+
+  const handleCheckUpdates = async () => {
+    setCheckingUpdate(true);
+    try {
+      const result = await checkForAppUpdates();
+      setUpdateResult(result);
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   const idleThresholds = [
     { seconds: 15, label: t.idleOptions.s15 },
@@ -66,24 +79,109 @@ export function SettingsDesktopView({
       </div>
 
       {/* PulseDesk Brand Identity Card */}
-      <section className="rounded-xl bg-[#212121] border border-[#2f2f2f] p-5 flex flex-col sm:flex-row sm:items-center gap-4">
-        <BrandLogo size="lg" />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-            <h3 className="text-base font-bold text-[#f2f2f2] tracking-tight">
-              PulseDesk
-            </h3>
-            <span className="text-xs font-mono text-[#28c244]">
-              {t.brandCardTagline}
-            </span>
+      <section className="rounded-xl bg-[#212121] border border-[#2f2f2f] p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+          <BrandLogo size="lg" />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+              <h3 className="text-base font-bold text-[#f2f2f2] tracking-tight">
+                PulseDesk
+              </h3>
+              <span className="text-xs font-mono text-[#28c244]">
+                {t.brandCardTagline}
+              </span>
+            </div>
+            <p className="mt-1 text-xs font-medium text-[#d4d4d4]">
+              {t.brandCardTitle(APP_VERSION)}
+            </p>
+            <p className="mt-0.5 text-xs text-[#8c8c8c] leading-relaxed">
+              {t.brandCardDesc}
+            </p>
           </div>
-          <p className="mt-1 text-xs font-medium text-[#d4d4d4]">
-            {t.brandCardTitle}
-          </p>
-          <p className="mt-0.5 text-xs text-[#8c8c8c] leading-relaxed">
-            {t.brandCardDesc}
-          </p>
+
+          <div className="flex flex-col sm:items-end gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => void handleCheckUpdates()}
+              disabled={checkingUpdate}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium bg-[#2a2a2a] text-[#f2f2f2] border border-[#3a3a3a] hover:bg-[#333333] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${checkingUpdate ? 'animate-spin text-[#28c244]' : ''}`}
+                aria-hidden="true"
+              />
+              {checkingUpdate ? t.updates.checkingBtn : t.updates.checkBtn}
+            </button>
+            <span className="text-[11px] text-[#737373]">{t.updates.offlineNote}</span>
+          </div>
         </div>
+
+        {updateResult && updateResult.status === 'up-to-date' && (
+          <div className="rounded-lg bg-[#181818] border border-[#2c2c2c] px-3.5 py-2.5 flex items-center gap-2 text-xs text-[#28c244]">
+            <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{t.updates.upToDate(updateResult.currentVersion)}</span>
+          </div>
+        )}
+
+        {updateResult && updateResult.status === 'update-available' && updateResult.latestVersion && (
+          <div className="rounded-lg bg-[#122618] border border-[#1f5c2e] p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold text-[#7fe18b]">
+                  {t.updates.availableTitle(updateResult.latestVersion)}
+                </p>
+                {updateResult.assetName && (
+                  <p className="mt-0.5 text-[11px] font-mono text-[#a3a3a3]">
+                    {updateResult.assetName}
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    void openExternalUrl(updateResult.downloadUrl ?? updateResult.releaseUrl)
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-[#28c244] text-[#07190b] hover:bg-[#32d450] transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  {t.updates.downloadBtn}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void openExternalUrl(updateResult.releaseUrl)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-[#1e2d22] text-[#d4d4d4] border border-[#2d4a35] hover:bg-[#25382a] transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                  {t.updates.viewReleaseBtn}
+                </button>
+              </div>
+            </div>
+            {updateResult.releaseNotes && (
+              <p className="text-xs text-[#c4c4c4] whitespace-pre-line leading-relaxed max-h-32 overflow-y-auto border-t border-[#1f5c2e]/60 pt-2">
+                {updateResult.releaseNotes}
+              </p>
+            )}
+          </div>
+        )}
+
+        {updateResult && updateResult.status === 'error' && (
+          <div className="rounded-lg bg-[#181818] border border-[#3a3022] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <span className="text-[#d97706]">
+              {updateResult.errorCode === 'rate-limited'
+                ? t.updates.rateLimitedMessage
+                : t.updates.errorMessage}
+            </span>
+            <button
+              type="button"
+              onClick={() => void openExternalUrl(updateResult.releaseUrl)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-[#2a2a2a] text-[#e5e5e5] border border-[#383838] hover:bg-[#323232] whitespace-nowrap cursor-pointer"
+            >
+              <ExternalLink className="w-3 h-3" aria-hidden="true" />
+              {t.updates.openReleasesBtn}
+            </button>
+          </div>
+        )}
       </section>
 
       {/* Language, Tracking & Idle Detection Settings */}

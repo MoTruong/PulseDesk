@@ -113,3 +113,15 @@ export interface FocusSummary {
 }
 
 export type NavSection = 'overview' | 'analytics' | 'notes' | 'settings';
+
+export interface UpdateCheckResult {
+  status: 'up-to-date' | 'update-available' | 'error';
+  currentVersion: string;
+  latestVersion: string | null;
+  releaseUrl: string;
+  downloadUrl: string | null;
+  assetName: string | null;
+  releaseNotes: string;
+  publishedAt: string | null;
+  errorCode?: 'rate-limited' | 'http-error' | 'network';
+}

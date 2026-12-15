@@ -49,7 +49,7 @@ jobs:
 
       - name: Run unit tests
         shell: bash
-        run: npx --no-install tsx --test src/utils/activityStats.test.ts src/hooks/trackerCore.test.ts src/services/storage.test.ts
+        run: npx --no-install tsx --test src/utils/activityStats.test.ts src/hooks/trackerCore.test.ts src/services/storage.test.ts src/services/updater.test.ts
 
       - name: Install Electron packaging tools
         shell: bash

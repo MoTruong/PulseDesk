@@ -14,7 +14,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/utils/activityStats.test.ts src/hooks/trackerCore.test.ts src/services/storage.test.ts",
+    "test": "tsx --test src/utils/activityStats.test.ts src/hooks/trackerCore.test.ts src/services/storage.test.ts src/services/updater.test.ts",
     "desktop:dev": "electron .",
     "desktop:build:linux": "vite build --base=./ && electron-builder --linux --publish never",
     "desktop:build:mac": "vite build --base=./ && electron-builder --mac --publish never",

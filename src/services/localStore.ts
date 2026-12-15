@@ -4,6 +4,7 @@ import type {
   DailyNoteSummary,
   DayActivity,
   NoteDocument,
+  UpdateCheckResult,
 } from '../types/activity';
 import {
   createEmptyDayActivity,
@@ -44,9 +45,14 @@ declare global {
       saveSettings: (settings: Partial<AppSettings>) => Promise<{ settings: AppSettings }>;
       getSystemIdleSeconds: () => Promise<number>;
       openNotesFolder: () => Promise<void>;
+      checkForUpdates?: () => Promise<UpdateCheckResult>;
+      openExternal?: (url: string) => Promise<void>;
     };
   }
 }
+
+export const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.0';
+const RELEASES_FALLBACK_URL = 'https://github.com/MoTruong/PulseDesk/releases';
 
 const LS_ACTIVITY_KEY = 'pulsedesk_activity_v1';
 const LS_SETTINGS_KEY = 'pulsedesk_settings_v1';
@@ -291,4 +297,42 @@ export function triggerTxtDownload(filename: string, content: string): void {
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+}
+
+export async function checkForAppUpdates(): Promise<UpdateCheckResult> {
+  if (window.pulseDeskDesktop?.checkForUpdates) {
+    return window.pulseDeskDesktop.checkForUpdates();
+  }
+
+  const fallbackError: UpdateCheckResult = {
+    status: 'error',
+    currentVersion: APP_VERSION,
+    latestVersion: null,
+    releaseUrl: RELEASES_FALLBACK_URL,
+    downloadUrl: null,
+    assetName: null,
+    releaseNotes: '',
+    publishedAt: null,
+    errorCode: 'network',
+  };
+
+  if (activeRuntimeMode === 'browser-local') {
+    return fallbackError;
+  }
+
+  try {
+    const res = await fetch('/api/updates/check');
+    if (!res.ok) return fallbackError;
+    return (await res.json()) as UpdateCheckResult;
+  } catch {
+    return fallbackError;
+  }
+}
+
+export async function openExternalUrl(url: string): Promise<void> {
+  if (window.pulseDeskDesktop?.openExternal) {
+    await window.pulseDeskDesktop.openExternal(url);
+    return;
+  }
+  window.open(url, '_blank', 'noopener,noreferrer');
 }

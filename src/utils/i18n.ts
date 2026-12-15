@@ -168,9 +168,21 @@ export interface TranslationBundle {
     languageTitle: string;
     languageDesc: string;
     languageAria: string;
-    brandCardTitle: string;
+    brandCardTitle: (version: string) => string;
     brandCardDesc: string;
     brandCardTagline: string;
+    updates: {
+      checkBtn: string;
+      checkingBtn: string;
+      upToDate: (version: string) => string;
+      availableTitle: (version: string) => string;
+      downloadBtn: string;
+      viewReleaseBtn: string;
+      errorMessage: string;
+      rateLimitedMessage: string;
+      openReleasesBtn: string;
+      offlineNote: string;
+    };
     idleThresholdTitle: string;
     idleThresholdDesc: string;
     idleOptions: {
@@ -370,9 +382,21 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
       languageTitle: 'Ngôn ngữ hiển thị',
       languageDesc: 'Chuyển đổi nhanh toàn bộ giao diện, lịch hoạt động và nhãn thống kê giữa Tiếng Việt và Tiếng Anh.',
       languageAria: 'Chọn ngôn ngữ giao diện',
-      brandCardTitle: 'Phiên bản 1.0.0 · Hoạt động ngoại tuyến trên máy tính',
+      brandCardTitle: (version) => `Phiên bản ${version} · Hoạt động ngoại tuyến trên máy tính`,
       brandCardDesc: 'Theo dõi thời gian tương tác thực trước máy tính và lưu nhật ký công việc từng ngày thành tệp .txt cục bộ.',
       brandCardTagline: 'Ngoại tuyến 100%',
+      updates: {
+        checkBtn: 'Kiểm tra cập nhật',
+        checkingBtn: 'Đang kiểm tra...',
+        upToDate: (version) => `Bạn đang dùng phiên bản mới nhất (${version}).`,
+        availableTitle: (version) => `Đã có phiên bản mới v${version}`,
+        downloadBtn: 'Tải bản cài đặt',
+        viewReleaseBtn: 'Xem ghi chú phát hành',
+        errorMessage: 'Không thể kết nối GitHub Releases lúc này.',
+        rateLimitedMessage: 'GitHub API tạm giới hạn lượt truy vấn. Vui lòng mở trang phát hành.',
+        openReleasesBtn: 'Mở trang Releases',
+        offlineNote: 'Chỉ kết nối GitHub khi bạn bấm kiểm tra.',
+      },
       idleThresholdTitle: 'Ngưỡng phát hiện không có người dùng (Nhàn rỗi)',
       idleThresholdDesc: 'Nếu không có tín hiệu bàn phím hoặc chuột trong khoảng thời gian này, ứng dụng sẽ chuyển sang trạng thái Đang rảnh.',
       idleOptions: {
@@ -570,9 +594,21 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
       languageTitle: 'Interface Language',
       languageDesc: 'Instantly switch all menus, activity heatmaps, charts, and daily note controls between Vietnamese and English.',
       languageAria: 'Select interface language',
-      brandCardTitle: 'Version 1.0.0 · Local Offline Desktop App',
+      brandCardTitle: (version) => `Version ${version} · Local Offline Desktop App`,
       brandCardDesc: 'Tracks real keyboard and mouse engagement and saves daily plain-text .txt notes directly on your computer.',
       brandCardTagline: '100% Offline',
+      updates: {
+        checkBtn: 'Check for Updates',
+        checkingBtn: 'Checking...',
+        upToDate: (version) => `You are on the latest version (${version}).`,
+        availableTitle: (version) => `New version v${version} is available`,
+        downloadBtn: 'Download Installer',
+        viewReleaseBtn: 'View Release Notes',
+        errorMessage: 'Unable to reach GitHub Releases right now.',
+        rateLimitedMessage: 'GitHub API rate limit reached. Open the releases page directly.',
+        openReleasesBtn: 'Open Releases',
+        offlineNote: 'Only connects to GitHub when you click check.',
+      },
       idleThresholdTitle: 'Idle / Unattended Detection Threshold',
       idleThresholdDesc: 'When no keyboard or mouse input is detected for this duration, tracking switches to Idle.',
       idleOptions: {

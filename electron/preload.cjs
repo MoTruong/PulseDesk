@@ -10,4 +10,6 @@ contextBridge.exposeInMainWorld('pulseDeskDesktop', {
   saveSettings: (partial) => ipcRenderer.invoke('pulsedesk:saveSettings', partial),
   getSystemIdleSeconds: () => ipcRenderer.invoke('pulsedesk:idleSeconds'),
   openNotesFolder: () => ipcRenderer.invoke('pulsedesk:openNotesFolder'),
+  checkForUpdates: () => ipcRenderer.invoke('pulsedesk:checkForUpdates'),
+  openExternal: (url) => ipcRenderer.invoke('pulsedesk:openExternal', url),
 });
