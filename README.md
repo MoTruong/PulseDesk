@@ -79,11 +79,3 @@ npm run desktop:build:win
 ```
 
 Các tệp cài đặt sau khi build sẽ nằm trong thư mục `release/`.
-
----
-
-## 3. Lưu ý khi phát hành rộng rãi
-
-- **Biểu tượng ứng dụng tùy chỉnh (tuỳ chọn):** Bạn có thể đặt thêm tệp ảnh PNG kích thước `512×512` vào `build/icon.png` để `electron-builder` tự động dùng làm icon bộ cài trên cả 3 hệ điều hành.
-- **Cảnh báo bảo mật hệ điều hành:** Các bản build mặc định chưa có chữ ký số (Code Signing), nên lần đầu mở trên Windows (SmartScreen) hoặc macOS (Gatekeeper) người dùng có thể cần chọn *More info → Run anyway* (Windows) hoặc chuột phải → *Open* (macOS). Khi phát hành quy mô lớn, bạn có thể thêm chứng chỉ ký số vào GitHub Secrets và bật `CSC_IDENTITY_AUTO_DISCOVERY: true`.
-- **Dữ liệu cục bộ:** Toàn bộ nhật ký hoạt động (`activity-log.json`), cài đặt (`settings.json`) và các tệp ghi chú từng ngày (`notes/YYYY-MM-DD.txt`) đều được lưu hoàn toàn ngoại tuyến trong thư mục dữ liệu ứng dụng trên máy người dùng.
