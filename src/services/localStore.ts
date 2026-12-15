@@ -45,9 +45,29 @@ declare global {
       saveSettings: (settings: Partial<AppSettings>) => Promise<{ settings: AppSettings }>;
       getSystemIdleSeconds: () => Promise<number>;
       openNotesFolder: () => Promise<void>;
+      getWallpaper?: () => Promise<{ bytes: Uint8Array; mimeType: string; updatedAt: string } | null>;
+      saveWallpaper?: (payload: { bytes: Uint8Array; mimeType: string }) => Promise<{ filename: string; mimeType: string; sizeBytes: number; updatedAt: string }>;
+      removeWallpaper?: () => Promise<{ deleted: boolean }>;
       checkForUpdates?: () => Promise<UpdateCheckResult>;
       openExternal?: (url: string) => Promise<void>;
     };
+  }
+}
+
+export const ALLOWED_WALLPAPER_TYPES = [
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+] as const;
+
+export const MAX_WALLPAPER_BYTES = 12 * 1024 * 1024;
+
+export class WallpaperValidationError extends Error {
+  code: 'invalid-type' | 'too-large' | 'save-failed';
+  constructor(code: 'invalid-type' | 'too-large' | 'save-failed', message?: string) {
+    super(message ?? code);
+    this.code = code;
   }
 }
 
@@ -335,4 +355,176 @@ export async function openExternalUrl(url: string): Promise<void> {
     return;
   }
   window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+const IDB_NAME = 'pulsedesk_media_v1';
+const IDB_STORE = 'wallpapers';
+const IDB_KEY = 'active';
+
+function openWallpaperDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      reject(new Error('IndexedDB unavailable'));
+      return;
+    }
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(IDB_STORE)) {
+        db.createObjectStore(IDB_STORE);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error ?? new Error('Failed to open IndexedDB'));
+  });
+}
+
+async function idbGetWallpaper(): Promise<Blob | null> {
+  try {
+    const db = await openWallpaperDb();
+    return await new Promise<Blob | null>((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, 'readonly');
+      const req = tx.objectStore(IDB_STORE).get(IDB_KEY);
+      req.onsuccess = () => resolve(req.result instanceof Blob ? req.result : null);
+      req.onerror = () => reject(req.error);
+      tx.oncomplete = () => db.close();
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function idbSetWallpaper(blob: Blob): Promise<void> {
+  const db = await openWallpaperDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    tx.objectStore(IDB_STORE).put(blob, IDB_KEY);
+    tx.oncomplete = () => {
+      db.close();
+      resolve();
+    };
+    tx.onerror = () => {
+      db.close();
+      reject(tx.error ?? new Error('Failed to store wallpaper in IndexedDB'));
+    };
+  });
+}
+
+async function idbDeleteWallpaper(): Promise<void> {
+  try {
+    const db = await openWallpaperDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).delete(IDB_KEY);
+      tx.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      tx.onerror = () => {
+        db.close();
+        reject(tx.error);
+      };
+    });
+  } catch {
+    // Ignore cleanup errors
+  }
+}
+
+export async function fetchWallpaperUrl(): Promise<string | null> {
+  if (window.pulseDeskDesktop?.getWallpaper) {
+    try {
+      const result = await window.pulseDeskDesktop.getWallpaper();
+      if (!result || !result.bytes) return null;
+      const raw =
+        result.bytes instanceof Uint8Array
+          ? result.bytes
+          : new Uint8Array(result.bytes as ArrayBufferLike);
+      const copy = new Uint8Array(raw.byteLength);
+      copy.set(raw);
+      const blob = new Blob([copy.buffer], { type: result.mimeType || 'image/png' });
+      return URL.createObjectURL(blob);
+    } catch {
+      return null;
+    }
+  }
+
+  if (activeRuntimeMode === 'browser-local') {
+    const blob = await idbGetWallpaper();
+    return blob ? URL.createObjectURL(blob) : null;
+  }
+
+  try {
+    const res = await fetch('/api/wallpaper', { cache: 'no-store' });
+    if (res.status === 204 || !res.ok) return null;
+    const blob = await res.blob();
+    if (!blob || blob.size === 0) return null;
+    return URL.createObjectURL(blob);
+  } catch {
+    return null;
+  }
+}
+
+export async function uploadCustomWallpaper(file: File): Promise<string> {
+  const mimeType = file.type.toLowerCase();
+  if (!(ALLOWED_WALLPAPER_TYPES as readonly string[]).includes(mimeType)) {
+    throw new WallpaperValidationError('invalid-type');
+  }
+  if (file.size <= 0 || file.size > MAX_WALLPAPER_BYTES) {
+    throw new WallpaperValidationError('too-large');
+  }
+
+  if (window.pulseDeskDesktop?.saveWallpaper) {
+    try {
+      const arrayBuf = await file.arrayBuffer();
+      await window.pulseDeskDesktop.saveWallpaper({
+        bytes: new Uint8Array(arrayBuf),
+        mimeType,
+      });
+      return URL.createObjectURL(file);
+    } catch {
+      throw new WallpaperValidationError('save-failed');
+    }
+  }
+
+  if (activeRuntimeMode === 'browser-local') {
+    try {
+      await idbSetWallpaper(file);
+      return URL.createObjectURL(file);
+    } catch {
+      throw new WallpaperValidationError('save-failed');
+    }
+  }
+
+  try {
+    const res = await fetch('/api/wallpaper', {
+      method: 'PUT',
+      headers: { 'Content-Type': mimeType },
+      body: file,
+    });
+    if (!res.ok) {
+      throw new WallpaperValidationError('save-failed');
+    }
+    return URL.createObjectURL(file);
+  } catch (err) {
+    if (err instanceof WallpaperValidationError) throw err;
+    throw new WallpaperValidationError('save-failed');
+  }
+}
+
+export async function deleteCustomWallpaper(): Promise<void> {
+  if (window.pulseDeskDesktop?.removeWallpaper) {
+    await window.pulseDeskDesktop.removeWallpaper();
+    return;
+  }
+
+  if (activeRuntimeMode === 'browser-local') {
+    await idbDeleteWallpaper();
+    return;
+  }
+
+  try {
+    await fetch('/api/wallpaper', { method: 'DELETE' });
+  } catch {
+    // Ignore delete network error
+  }
 }

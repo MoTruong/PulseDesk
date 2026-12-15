@@ -13,6 +13,14 @@ export type ActivityMap = Record<string, DayActivity>;
 
 export type AppLanguage = 'vi' | 'en';
 
+export type BackgroundMode = 'none' | 'preset' | 'custom';
+
+export type WallpaperPresetId =
+  | 'emerald-aurora'
+  | 'midnight-mesh'
+  | 'obsidian-dusk'
+  | 'cyber-forest';
+
 export interface AppSettings {
   language: AppLanguage;
   idleThresholdSeconds: number; // e.g., 15, 60, 180, 300, 600
@@ -21,6 +29,11 @@ export interface AppSettings {
   minimizeToTray: boolean;
   pauseOnScreenLock: boolean;
   trackWindowFocus: boolean;
+  backgroundMode: BackgroundMode;
+  backgroundPreset: WallpaperPresetId;
+  backgroundDim: number; // 0..85 (%)
+  glassOpacity: number; // 25..88 (%)
+  glassBlur: number; // 0..32 (px)
 }
 
 export interface DailyNoteSummary {

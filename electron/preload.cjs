@@ -10,6 +10,9 @@ contextBridge.exposeInMainWorld('pulseDeskDesktop', {
   saveSettings: (partial) => ipcRenderer.invoke('pulsedesk:saveSettings', partial),
   getSystemIdleSeconds: () => ipcRenderer.invoke('pulsedesk:idleSeconds'),
   openNotesFolder: () => ipcRenderer.invoke('pulsedesk:openNotesFolder'),
+  getWallpaper: () => ipcRenderer.invoke('pulsedesk:getWallpaper'),
+  saveWallpaper: (payload) => ipcRenderer.invoke('pulsedesk:saveWallpaper', payload),
+  removeWallpaper: () => ipcRenderer.invoke('pulsedesk:removeWallpaper'),
   checkForUpdates: () => ipcRenderer.invoke('pulsedesk:checkForUpdates'),
   openExternal: (url) => ipcRenderer.invoke('pulsedesk:openExternal', url),
 });

@@ -30,6 +30,9 @@ const {
   sanitizeSettings,
   writeJsonAtomic,
   writeNote,
+  findWallpaperFile,
+  saveWallpaperFile,
+  removeWallpaperFile,
 } = require('./storage.cjs');
 const { checkForUpdates, isAllowedExternalUrl } = require('./updater.cjs');
 
@@ -270,6 +273,34 @@ if (!gotSingleInstanceLock) {
   });
 
     ipcMain.handle('pulsedesk:openNotesFolder', () => shell.openPath(paths.notesDir));
+    ipcMain.handle('pulsedesk:getWallpaper', () => {
+      const info = findWallpaperFile(paths.dataDir);
+      if (!info) return null;
+      try {
+        return {
+          bytes: fs.readFileSync(info.filePath),
+          mimeType: info.mimeType,
+          updatedAt: info.updatedAt,
+        };
+      } catch {
+        return null;
+      }
+    });
+    ipcMain.handle('pulsedesk:saveWallpaper', (_e, payload) => {
+      const rawBytes = payload && payload.bytes;
+      const mimeType = payload && payload.mimeType;
+      const buffer = Buffer.isBuffer(rawBytes)
+        ? rawBytes
+        : rawBytes instanceof ArrayBuffer
+          ? Buffer.from(rawBytes)
+          : ArrayBuffer.isView(rawBytes)
+            ? Buffer.from(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength)
+            : null;
+      return saveWallpaperFile(paths.dataDir, buffer, mimeType);
+    });
+    ipcMain.handle('pulsedesk:removeWallpaper', () => {
+      return removeWallpaperFile(paths.dataDir);
+    });
     ipcMain.handle('pulsedesk:checkForUpdates', () =>
       checkForUpdates({
         currentVersion: app.getVersion(),

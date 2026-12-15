@@ -1,4 +1,4 @@
-import type { AppLanguage } from '../types/activity';
+import type { AppLanguage, WallpaperPresetId } from '../types/activity';
 
 export interface TranslationBundle {
   appTitle: string;
@@ -16,6 +16,8 @@ export interface TranslationBundle {
     closeMenuAria: string;
   };
   header: {
+    appearanceBtn: string;
+    appearanceAria: string;
     todayNoteFull: string;
     todayNoteShort: string;
   };
@@ -210,6 +212,30 @@ export interface TranslationBundle {
     activityDataLabel: string;
     notesFolderLabel: string;
   };
+  appearance: {
+    title: string;
+    subtitle: string;
+    popoverTitle: string;
+    closePopoverAria: string;
+    sourceLabel: string;
+    flatDarkLabel: string;
+    presets: Record<WallpaperPresetId, string>;
+    customTitle: string;
+    importBtn: string;
+    replaceBtn: string;
+    removeBtn: string;
+    uploadingBtn: string;
+    supportedFormatsHint: string;
+    dimLabel: string;
+    opacityLabel: string;
+    blurLabel: string;
+    resetSlidersBtn: string;
+    backToFlatBtn: string;
+    flatActiveHint: string;
+    errorInvalidType: string;
+    errorTooLarge: string;
+    errorSaveFailed: string;
+  };
 }
 
 export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
@@ -229,6 +255,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
       closeMenuAria: 'Đóng thanh điều hướng',
     },
     header: {
+      appearanceBtn: 'Giao diện',
+      appearanceAria: 'Tùy chỉnh ảnh nền và kính mờ',
       todayNoteFull: 'Ghi chú hôm nay',
       todayNoteShort: 'Ghi chú',
     },
@@ -424,6 +452,36 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
       activityDataLabel: 'Dữ liệu hoạt động',
       notesFolderLabel: 'Thư mục ghi chú từng ngày (.txt)',
     },
+    appearance: {
+      title: 'Giao diện & Hình nền (Kính mờ)',
+      subtitle:
+        'Giữ nền tối phẳng mặc định hoặc chọn mẫu nền / nhập ảnh yêu thích để bật các thẻ kính mờ bán trong suốt.',
+      popoverTitle: 'Tinh chỉnh giao diện & Kính mờ',
+      closePopoverAria: 'Đóng bảng tinh chỉnh giao diện',
+      sourceLabel: 'Nguồn hình nền',
+      flatDarkLabel: 'Tối phẳng',
+      presets: {
+        'emerald-aurora': 'Cực quang xanh',
+        'midnight-mesh': 'Đêm xanh lam',
+        'obsidian-dusk': 'Hoàng hôn trầm',
+        'cyber-forest': 'Rừng ngọc bích',
+      },
+      customTitle: 'Ảnh của bạn',
+      importBtn: 'Nhập ảnh nền',
+      replaceBtn: 'Đổi ảnh khác',
+      removeBtn: 'Xóa ảnh',
+      uploadingBtn: 'Đang lưu ảnh...',
+      supportedFormatsHint: 'Hỗ trợ PNG, JPG, WebP, GIF (tối đa 12 MB). Ảnh được sao chép vào thư mục dữ liệu cục bộ.',
+      dimLabel: 'Độ tối ảnh nền',
+      opacityLabel: 'Độ đục thẻ kính',
+      blurLabel: 'Độ mờ kính (Blur)',
+      resetSlidersBtn: 'Đặt lại thông số',
+      backToFlatBtn: 'Về tối phẳng',
+      flatActiveHint: 'Chọn một mẫu nền hoặc nhập ảnh từ máy để kích hoạt hiệu ứng thẻ kính mờ.',
+      errorInvalidType: 'Chỉ hỗ trợ ảnh định dạng PNG, JPG, WebP hoặc GIF.',
+      errorTooLarge: 'Kích thước ảnh vượt quá giới hạn 12 MB.',
+      errorSaveFailed: 'Không thể lưu ảnh nền vào bộ nhớ cục bộ.',
+    },
   },
   en: {
     appTitle: 'PulseDesk — Computer Activity Tracker',
@@ -441,6 +499,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
       closeMenuAria: 'Close navigation menu',
     },
     header: {
+      appearanceBtn: 'Theme',
+      appearanceAria: 'Customize wallpaper and frosted glass',
       todayNoteFull: "Today's Note",
       todayNoteShort: 'Notes',
     },
@@ -635,6 +695,36 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
       openFolderBtn: 'Open Notes Folder',
       activityDataLabel: 'Activity Log File',
       notesFolderLabel: 'Daily Notes Directory (.txt)',
+    },
+    appearance: {
+      title: 'Appearance & Wallpaper (Frosted Glass)',
+      subtitle:
+        'Keep the flat dark default or pick a preset / import your own wallpaper to turn cards into layered frosted glass.',
+      popoverTitle: 'Appearance & Glass Studio',
+      closePopoverAria: 'Close appearance panel',
+      sourceLabel: 'Background source',
+      flatDarkLabel: 'Flat Dark',
+      presets: {
+        'emerald-aurora': 'Emerald Aurora',
+        'midnight-mesh': 'Midnight Mesh',
+        'obsidian-dusk': 'Obsidian Dusk',
+        'cyber-forest': 'Cyber Forest',
+      },
+      customTitle: 'Your Photo',
+      importBtn: 'Import Image',
+      replaceBtn: 'Change Image',
+      removeBtn: 'Remove',
+      uploadingBtn: 'Saving...',
+      supportedFormatsHint: 'Supports PNG, JPG, WebP, GIF (up to 12 MB). Copied safely into local app data.',
+      dimLabel: 'Background Dim',
+      opacityLabel: 'Card Opacity',
+      blurLabel: 'Glass Blur',
+      resetSlidersBtn: 'Reset Sliders',
+      backToFlatBtn: 'Flat Dark',
+      flatActiveHint: 'Pick a preset or import a photo to activate frosted glass cards.',
+      errorInvalidType: 'Unsupported format. Use PNG, JPG, WebP, or GIF.',
+      errorTooLarge: 'Image exceeds the 12 MB size limit.',
+      errorSaveFailed: 'Could not save the wallpaper locally.',
     },
   },
 };

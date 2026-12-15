@@ -15,6 +15,9 @@ import {
   sanitizeSettings,
   writeJsonAtomic,
   writeNote,
+  findWallpaperFile,
+  saveWallpaperFile,
+  removeWallpaperFile,
 } from './electron/storage.cjs';
 import { checkForUpdates } from './electron/updater.cjs';
 import { generateInitialSeedData } from './src/utils/activityStats';
@@ -158,6 +161,47 @@ async function startServer(): Promise<void> {
       res.json({ settings: settingsCache });
     } catch {
       res.status(500).json({ error: 'Không thể lưu cấu hình cục bộ.' });
+    }
+  });
+
+  app.get('/api/wallpaper', (_req, res) => {
+    const info = findWallpaperFile(DATA_DIR);
+    if (!info) {
+      res.status(204).end();
+      return;
+    }
+    res.setHeader('Content-Type', info.mimeType);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(info.filePath);
+  });
+
+  app.put(
+    '/api/wallpaper',
+    express.raw({
+      type: ['image/png', 'image/jpeg', 'image/webp', 'image/gif'],
+      limit: '12mb',
+    }),
+    (req, res) => {
+      if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+        res.status(400).json({ error: 'Invalid or unsupported wallpaper image.' });
+        return;
+      }
+      const mimeType = req.get('content-type') || '';
+      try {
+        const meta = saveWallpaperFile(DATA_DIR, req.body, mimeType);
+        res.json(meta);
+      } catch (err) {
+        res.status(400).json({ error: err instanceof Error ? err.message : 'Unable to save wallpaper.' });
+      }
+    }
+  );
+
+  app.delete('/api/wallpaper', (_req, res) => {
+    try {
+      res.json(removeWallpaperFile(DATA_DIR));
+    } catch {
+      res.status(500).json({ error: 'Unable to remove wallpaper.' });
     }
   });
 

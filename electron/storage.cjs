@@ -4,6 +4,28 @@ const path = require('path');
 const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const NOTE_ID_REGEX = /^(\d{4}-\d{2}-\d{2})(?:_([a-z0-9-]{1,40}))?$/;
 
+const VALID_BACKGROUND_MODES = new Set(['none', 'preset', 'custom']);
+const VALID_WALLPAPER_PRESETS = new Set([
+  'emerald-aurora',
+  'midnight-mesh',
+  'obsidian-dusk',
+  'cyber-forest',
+]);
+
+const MAX_WALLPAPER_BYTES = 12 * 1024 * 1024;
+const WALLPAPER_MIME_TO_EXT = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+};
+const WALLPAPER_EXT_TO_MIME = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  webp: 'image/webp',
+  gif: 'image/gif',
+};
+
 const DEFAULT_SETTINGS = Object.freeze({
   language: 'vi',
   idleThresholdSeconds: 180,
@@ -12,6 +34,11 @@ const DEFAULT_SETTINGS = Object.freeze({
   minimizeToTray: true,
   pauseOnScreenLock: true,
   trackWindowFocus: true,
+  backgroundMode: 'none',
+  backgroundPreset: 'emerald-aurora',
+  backgroundDim: 48,
+  glassOpacity: 56,
+  glassBlur: 16,
 });
 
 function getLocalDateKey(date = new Date()) {
@@ -105,6 +132,39 @@ function sanitizeSettings(partial, base = DEFAULT_SETTINGS) {
     return DEFAULT_SETTINGS[key];
   };
 
+  const baseBgMode = VALID_BACKGROUND_MODES.has(baseObj.backgroundMode)
+    ? baseObj.backgroundMode
+    : DEFAULT_SETTINGS.backgroundMode;
+  const backgroundMode = VALID_BACKGROUND_MODES.has(src.backgroundMode)
+    ? src.backgroundMode
+    : baseBgMode;
+
+  const baseBgPreset = VALID_WALLPAPER_PRESETS.has(baseObj.backgroundPreset)
+    ? baseObj.backgroundPreset
+    : DEFAULT_SETTINGS.backgroundPreset;
+  const backgroundPreset = VALID_WALLPAPER_PRESETS.has(src.backgroundPreset)
+    ? src.backgroundPreset
+    : baseBgPreset;
+
+  const baseDim = clampIntInRange(
+    baseObj.backgroundDim,
+    0,
+    85,
+    DEFAULT_SETTINGS.backgroundDim
+  );
+  const baseOpacity = clampIntInRange(
+    baseObj.glassOpacity,
+    25,
+    88,
+    DEFAULT_SETTINGS.glassOpacity
+  );
+  const baseBlur = clampIntInRange(
+    baseObj.glassBlur,
+    0,
+    32,
+    DEFAULT_SETTINGS.glassBlur
+  );
+
   return {
     language,
     idleThresholdSeconds: clampIntInRange(src.idleThresholdSeconds, 10, 3600, baseIdle),
@@ -113,6 +173,11 @@ function sanitizeSettings(partial, base = DEFAULT_SETTINGS) {
     minimizeToTray: pickBool('minimizeToTray'),
     pauseOnScreenLock: pickBool('pauseOnScreenLock'),
     trackWindowFocus: pickBool('trackWindowFocus'),
+    backgroundMode,
+    backgroundPreset,
+    backgroundDim: clampIntInRange(src.backgroundDim, 0, 85, baseDim),
+    glassOpacity: clampIntInRange(src.glassOpacity, 25, 88, baseOpacity),
+    glassBlur: clampIntInRange(src.glassBlur, 0, 32, baseBlur),
   };
 }
 
@@ -295,8 +360,95 @@ function removeNote(notesDir, noteId) {
   };
 }
 
+function findWallpaperFile(dataDir) {
+  const baseDir = path.resolve(dataDir);
+  if (!fs.existsSync(baseDir)) return null;
+  for (const [ext, mimeType] of Object.entries(WALLPAPER_EXT_TO_MIME)) {
+    const filename = `wallpaper.${ext}`;
+    const filePath = path.resolve(baseDir, filename);
+    if (fs.existsSync(filePath)) {
+      try {
+        const stat = fs.statSync(filePath);
+        if (stat.isFile() && stat.size > 0 && stat.size <= MAX_WALLPAPER_BYTES) {
+          return {
+            filePath,
+            filename,
+            mimeType,
+            sizeBytes: stat.size,
+            updatedAt: stat.mtime.toISOString(),
+          };
+        }
+      } catch {
+        // Ignore unreadable wallpaper entry
+      }
+    }
+  }
+  return null;
+}
+
+function saveWallpaperFile(dataDir, buffer, mimeType) {
+  const normalizedMime = typeof mimeType === 'string' ? mimeType.split(';')[0].trim().toLowerCase() : '';
+  const ext = WALLPAPER_MIME_TO_EXT[normalizedMime];
+  if (!ext) {
+    throw new Error('Unsupported wallpaper image type');
+  }
+  if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
+    throw new Error('Empty wallpaper payload');
+  }
+  if (buffer.length > MAX_WALLPAPER_BYTES) {
+    throw new Error('Wallpaper exceeds maximum allowed size');
+  }
+
+  const baseDir = path.resolve(dataDir);
+  fs.mkdirSync(baseDir, { recursive: true });
+  const filename = `wallpaper.${ext}`;
+  const targetPath = path.resolve(baseDir, filename);
+  const tmpPath = `${targetPath}.tmp`;
+  fs.writeFileSync(tmpPath, buffer);
+  fs.renameSync(tmpPath, targetPath);
+
+  // Remove any stale wallpaper file with another extension
+  for (const otherExt of Object.keys(WALLPAPER_EXT_TO_MIME)) {
+    if (otherExt === ext) continue;
+    const otherPath = path.resolve(baseDir, `wallpaper.${otherExt}`);
+    if (fs.existsSync(otherPath)) {
+      try {
+        fs.unlinkSync(otherPath);
+      } catch {
+        // Best-effort cleanup
+      }
+    }
+  }
+
+  const stat = fs.statSync(targetPath);
+  return {
+    filename,
+    mimeType: normalizedMime,
+    sizeBytes: stat.size,
+    updatedAt: stat.mtime.toISOString(),
+  };
+}
+
+function removeWallpaperFile(dataDir) {
+  const baseDir = path.resolve(dataDir);
+  if (fs.existsSync(baseDir)) {
+    for (const ext of Object.keys(WALLPAPER_EXT_TO_MIME)) {
+      const targetPath = path.resolve(baseDir, `wallpaper.${ext}`);
+      if (fs.existsSync(targetPath)) {
+        try {
+          fs.unlinkSync(targetPath);
+        } catch {
+          // Best-effort removal
+        }
+      }
+    }
+  }
+  return { deleted: true };
+}
+
 module.exports = {
   DEFAULT_SETTINGS,
+  MAX_WALLPAPER_BYTES,
   getLocalDateKey,
   isValidDateKey,
   isValidNoteId,
@@ -312,4 +464,7 @@ module.exports = {
   readNote,
   writeNote,
   removeNote,
+  findWallpaperFile,
+  saveWallpaperFile,
+  removeWallpaperFile,
 };

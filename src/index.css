@@ -46,3 +46,170 @@
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+/* PulseDesk Flat / Frosted Glass Layered Surface Tokens */
+.pd-chrome-sidebar {
+  background-color: var(--pd-sidebar-bg, #1a1a1a);
+  border-color: var(--pd-border-chrome, #262626);
+}
+
+.pd-chrome-topbar {
+  background-color: var(--pd-topbar-bg, rgba(23, 23, 23, 0.95));
+  border-color: var(--pd-border-chrome, #262626);
+  backdrop-filter: blur(var(--pd-chrome-blur, 4px));
+  -webkit-backdrop-filter: blur(var(--pd-chrome-blur, 4px));
+}
+
+.pd-card {
+  background-color: var(--pd-card-bg, #212121);
+  border-color: var(--pd-border-card, #2f2f2f);
+  box-shadow: var(--pd-card-shadow, none);
+}
+
+.pd-popover {
+  background-color: var(--pd-popover-bg, rgba(38, 38, 38, 0.96));
+  border-color: var(--pd-border-control, #4a4a4a);
+  backdrop-filter: blur(var(--pd-chrome-blur, 12px)) saturate(1.15);
+  -webkit-backdrop-filter: blur(var(--pd-chrome-blur, 12px)) saturate(1.15);
+}
+
+/* Inner recessed wells intentionally do NOT nest backdrop-filter for GPU smoothness and text legibility */
+.pd-well {
+  background-color: var(--pd-well-bg, #181818);
+  border-color: var(--pd-border-well, #2f2f2f);
+}
+
+.pd-well-alt {
+  background-color: var(--pd-well-alt-bg, #191919);
+  border-color: var(--pd-border-well, #2a2a2a);
+}
+
+.pd-control {
+  background-color: var(--pd-control-bg, #2a2a2a);
+  border-color: var(--pd-border-control, #383838);
+}
+
+.pd-control:hover:not(:disabled) {
+  background-color: var(--pd-control-hover-bg, #323232);
+}
+
+.pd-divider {
+  border-color: var(--pd-border-divider, #2b2b2b);
+}
+
+.pd-divide-y > :not(:last-child) {
+  border-color: var(--pd-border-divider, #2b2b2b);
+}
+
+@media (min-width: 640px) {
+  .pd-sm-divide-x > :not(:last-child) {
+    border-color: var(--pd-border-divider, #2b2b2b);
+  }
+}
+
+.pd-nav-btn {
+  color: #9a9a9a;
+}
+
+.pd-nav-btn:hover {
+  color: #f2f2f2;
+  background-color: var(--pd-nav-hover-bg, #202020);
+}
+
+.pd-nav-btn[data-active="true"] {
+  color: #f2f2f2;
+  background-color: var(--pd-nav-active-bg, #262626);
+}
+
+.pd-list-row:hover {
+  background-color: var(--pd-nav-hover-bg, #262626);
+}
+
+.pd-list-row[data-active="true"] {
+  background-color: var(--pd-nav-active-bg, #2a2a2a);
+}
+
+[data-glass="true"] .pd-chrome-sidebar,
+[data-glass="true"] .pd-chrome-topbar,
+[data-glass="true"] .pd-card {
+  backdrop-filter: blur(var(--pd-card-blur, 16px)) saturate(1.15);
+  -webkit-backdrop-filter: blur(var(--pd-card-blur, 16px)) saturate(1.15);
+}
+
+[data-glass="true"] .pd-chrome-sidebar,
+[data-glass="true"] .pd-chrome-topbar {
+  backdrop-filter: blur(var(--pd-chrome-blur, 20px)) saturate(1.15);
+  -webkit-backdrop-filter: blur(var(--pd-chrome-blur, 20px)) saturate(1.15);
+}
+
+[data-glass="true"] ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+[data-glass="true"] ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+[data-glass="true"] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.30);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  [data-glass="true"] .pd-chrome-sidebar,
+  [data-glass="true"] .pd-chrome-topbar,
+  [data-glass="true"] .pd-card,
+  [data-glass="true"] .pd-popover {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  [data-glass="true"] .pd-chrome-sidebar {
+    background-color: rgba(22, 24, 28, 0.94);
+  }
+
+  [data-glass="true"] .pd-chrome-topbar {
+    background-color: rgba(20, 22, 26, 0.94);
+  }
+
+  [data-glass="true"] .pd-card {
+    background-color: rgba(26, 28, 33, 0.92);
+  }
+}
+
+/* Custom range slider for Glass Studio */
+.pd-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.14);
+  outline: none;
+  cursor: pointer;
+}
+
+.pd-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 9999px;
+  background: #28c244;
+  border: 2px solid #f2f2f2;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.pd-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+}
+
+.pd-slider::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 9999px;
+  background: #28c244;
+  border: 2px solid #f2f2f2;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}

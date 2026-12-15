@@ -217,8 +217,8 @@ export function DailyNotePanel({
           : null;
 
   return (
-    <div className="flex flex-col h-full rounded-xl bg-[#212121] border border-[#2f2f2f] p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3 pb-3.5 border-b border-[#2b2b2b]">
+    <div className="flex flex-col h-full rounded-xl pd-card border p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3 pb-3.5 border-b pd-divider">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <FileText className="w-4 h-4 text-[#28c244] shrink-0" aria-hidden="true" />
@@ -239,7 +239,7 @@ export function DailyNotePanel({
             onClick={handleExport}
             disabled={!content.trim()}
             aria-label={t.downloadAria(filename)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[#2a2a2a] text-[#d4d4d4] border border-[#383838] hover:bg-[#323232] hover:text-[#f2f2f2] disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium pd-control text-[#d4d4d4] border hover:text-[#f2f2f2] disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
             {t.downloadBtn}
@@ -251,7 +251,7 @@ export function DailyNotePanel({
               onClick={handleDelete}
               disabled={saving}
               aria-label={t.deleteAria(filename)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#2a2a2a] text-[#a3a3a3] border border-[#383838] hover:text-[#f87171] hover:border-[#7f1d1d] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium pd-control text-[#a3a3a3] border hover:text-[#f87171] hover:border-[#7f1d1d] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
               <span className="sr-only sm:not-sr-only">{t.deleteBtn}</span>
@@ -265,10 +265,10 @@ export function DailyNotePanel({
           {t.textareaAria(filename)}
         </label>
         {loading ? (
-          <div className="flex-1 min-h-[200px] rounded-lg bg-[#1a1a1a] border border-[#2d2d2d] p-4 animate-pulse">
-            <div className="h-3.5 bg-[#2a2a2a] rounded w-1/3 mb-3" />
-            <div className="h-3 bg-[#262626] rounded w-5/6 mb-2" />
-            <div className="h-3 bg-[#262626] rounded w-2/3" />
+          <div className="flex-1 min-h-[200px] rounded-lg pd-well border p-4 animate-pulse">
+            <div className="h-3.5 bg-white/10 rounded w-1/3 mb-3" />
+            <div className="h-3 bg-white/10 rounded w-5/6 mb-2" />
+            <div className="h-3 bg-white/10 rounded w-2/3" />
           </div>
         ) : (
           <textarea
@@ -287,7 +287,7 @@ export function DailyNotePanel({
             }}
             placeholder={t.placeholder(filename)}
             rows={compact ? 8 : 14}
-            className="flex-1 w-full min-h-[190px] resize-y rounded-lg bg-[#181818] border border-[#2f2f2f] p-3.5 text-sm leading-relaxed text-[#f2f2f2] placeholder:text-[#666666] font-mono focus:outline-none focus:border-[#28c244] transition-colors"
+            className="flex-1 w-full min-h-[190px] resize-y rounded-lg pd-well border p-3.5 text-sm leading-relaxed text-[#f2f2f2] placeholder:text-[#666666] font-mono focus:outline-none focus:border-[#28c244] transition-colors"
           />
         )}
       </div>

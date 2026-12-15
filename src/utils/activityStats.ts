@@ -22,6 +22,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   minimizeToTray: true,
   pauseOnScreenLock: true,
   trackWindowFocus: true,
+  backgroundMode: 'none',
+  backgroundPreset: 'emerald-aurora',
+  backgroundDim: 48,
+  glassOpacity: 56,
+  glassBlur: 16,
 };
 
 const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;

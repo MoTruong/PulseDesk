@@ -35,7 +35,7 @@ interface HoveredTooltipState {
 }
 
 const LEVEL_COLORS: Record<0 | 1 | 2 | 3 | 4, string> = {
-  0: '#333333',
+  0: 'var(--pd-heatmap-level-0, #333333)',
   1: '#0e5a26',
   2: '#17963a',
   3: '#28c244',
@@ -184,9 +184,9 @@ export const ActivityHeatmap = memo(function ActivityHeatmap({
     <section
       ref={sectionRef}
       aria-label={t.sectionAria}
-      className="relative rounded-xl bg-[#212121] border border-[#2f2f2f] p-5 sm:p-7"
+      className="relative"
     >
-      {/* Floating dark tooltip bubble anchored above hovered square (reference screenshot style) */}
+      {/* Floating dark tooltip bubble rendered as a sibling of .pd-card so its backdrop-filter blurs the heatmap & wallpaper */}
       {hoveredCell && hoveredCell.date && (
         <div
           ref={tooltipRef}
@@ -197,7 +197,7 @@ export const ActivityHeatmap = memo(function ActivityHeatmap({
             top: `${tooltipCoords ? tooltipCoords.top : hoveredInfo!.anchorY - 10}px`,
             opacity: tooltipCoords ? 1 : 0,
           }}
-          className="pointer-events-none absolute z-40 -translate-x-1/2 -translate-y-full rounded-lg bg-[#2e2e2e]/95 backdrop-blur-sm border border-[#4a4a4a] px-3.5 py-2 text-xs text-[#f2f2f2] whitespace-nowrap shadow-[0_10px_28px_rgba(0,0,0,0.55)] transition-[left,top,opacity] duration-120 ease-out"
+          className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full rounded-lg pd-popover border px-3.5 py-2 text-xs text-[#f2f2f2] whitespace-nowrap shadow-[0_10px_28px_rgba(0,0,0,0.55)] transition-[left,top,opacity] duration-120 ease-out"
         >
           <span className="inline-flex items-center gap-1.5">
             {hoveredCell.activeSeconds >= 60 ? (
@@ -223,18 +223,22 @@ export const ActivityHeatmap = memo(function ActivityHeatmap({
               </>
             )}
           </span>
-          {/* Downward caret pointing directly to hovered cell center */}
+          {/* Downward caret pointing directly to hovered cell center (clipped to avoid double-alpha overlap inside tooltip) */}
           <span
             aria-hidden="true"
             style={{
               left: `calc(50% + ${tooltipCoords ? tooltipCoords.arrowOffset : 0}px)`,
+              backgroundColor: 'var(--pd-popover-bg, #2e2e2e)',
+              borderColor: 'var(--pd-border-control, #4a4a4a)',
+              clipPath: 'polygon(100% 0, 100% 100%, 0 100%)',
             }}
-            className="absolute -bottom-[5px] -translate-x-1/2 w-2.5 h-2.5 rotate-45 bg-[#2e2e2e] border-r border-b border-[#4a4a4a]"
+            className="absolute -bottom-[5px] -translate-x-1/2 w-2.5 h-2.5 rotate-45 border-r border-b"
           />
         </div>
       )}
 
-      {/* Top summary row matching reference screenshot layout */}
+      <div className="rounded-xl pd-card border p-5 sm:p-7">
+        {/* Top summary row matching reference screenshot layout */}
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div className="flex flex-wrap items-baseline gap-x-7 gap-y-1.5 text-[15px]">
           <p className="text-[#a3a3a3]">
@@ -274,7 +278,7 @@ export const ActivityHeatmap = memo(function ActivityHeatmap({
               clearHover();
               onPeriodChange(e.target.value);
             }}
-            className="appearance-none rounded-lg bg-[#2a2a2a] border border-[#3a3a3a] pl-3.5 pr-9 py-2 text-xs font-medium text-[#e5e5e5] hover:border-[#4d4d4d] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#28c244] transition-colors cursor-pointer"
+            className="appearance-none rounded-lg pd-control border pl-3.5 pr-9 py-2 text-xs font-medium text-[#e5e5e5] hover:border-[#4d4d4d] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#28c244] transition-colors cursor-pointer"
           >
             {periodOptions.map((opt) => (
               <option key={opt.value} value={opt.value} className="bg-[#212121] text-[#f2f2f2]">
@@ -353,7 +357,7 @@ export const ActivityHeatmap = memo(function ActivityHeatmap({
                               ? 'ring-1 ring-[#f2f2f2]/75 z-10'
                               : '',
                             isSelected
-                              ? 'ring-2 ring-[#f2f2f2] ring-offset-1 ring-offset-[#212121] z-10'
+                              ? 'ring-2 ring-[#f2f2f2] ring-offset-1 ring-offset-[var(--pd-heatmap-ring-offset,#212121)] z-10'
                               : '',
                             cell.isToday && !isSelected && !isHovered
                               ? 'ring-1 ring-[#7fe18b]/80'
@@ -381,7 +385,7 @@ export const ActivityHeatmap = memo(function ActivityHeatmap({
       </div>
 
       {/* Static footer hint & intensity legend (hover details live exclusively in the floating tooltip) */}
-      <div className="mt-4 pt-3.5 border-t border-[#2b2b2b] flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div className="mt-4 pt-3.5 border-t pd-divider flex flex-wrap items-center justify-between gap-3 text-xs">
         <p className="text-[#8c8c8c]">
           {t.hoverHintPrefix}{' '}
           <span className="font-mono text-[#c4c4c4]">.txt</span>{' '}
@@ -409,6 +413,7 @@ export const ActivityHeatmap = memo(function ActivityHeatmap({
             <span>{t.hasNoteLegend}</span>
           </div>
         </div>
+      </div>
       </div>
     </section>
   );

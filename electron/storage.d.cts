@@ -17,6 +17,22 @@ export interface ActivityTickInput {
 }
 
 export declare const DEFAULT_SETTINGS: Readonly<AppSettings>;
+export declare const MAX_WALLPAPER_BYTES: number;
+
+export interface WallpaperFileInfo {
+  filePath: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  updatedAt: string;
+}
+
+export interface SavedWallpaperMeta {
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  updatedAt: string;
+}
 
 export declare function getLocalDateKey(date?: Date): string;
 export declare function isValidDateKey(value: unknown): value is string;
@@ -52,3 +68,11 @@ export declare function removeNote(
   notesDir: string,
   noteId: string
 ): { deleted: boolean; notes: DailyNoteSummary[] };
+
+export declare function findWallpaperFile(dataDir: string): WallpaperFileInfo | null;
+export declare function saveWallpaperFile(
+  dataDir: string,
+  buffer: Buffer,
+  mimeType: string
+): SavedWallpaperMeta;
+export declare function removeWallpaperFile(dataDir: string): { deleted: boolean };

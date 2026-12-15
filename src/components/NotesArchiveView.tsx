@@ -158,7 +158,7 @@ export function NotesArchiveView({
         <form
           onSubmit={(e) => void handleCreateNote(e)}
           aria-label={t.createFormAria}
-          className="rounded-xl bg-[#212121] border border-[#363636] p-4 sm:p-5 space-y-4"
+          className="rounded-xl pd-card border p-4 sm:p-5 space-y-4"
         >
           <div className="flex items-center justify-between gap-3">
             <div>
@@ -192,7 +192,7 @@ export function NotesArchiveView({
                 required
                 value={newNoteDate}
                 onChange={(e) => setNewNoteDate(e.target.value)}
-                className="w-full rounded-lg bg-[#181818] border border-[#333333] px-3 py-2 text-xs font-mono text-[#f2f2f2] focus:outline-none focus:border-[#28c244] cursor-pointer"
+                className="w-full rounded-lg pd-well border px-3 py-2 text-xs font-mono text-[#f2f2f2] focus:outline-none focus:border-[#28c244] cursor-pointer"
               />
             </div>
 
@@ -210,7 +210,7 @@ export function NotesArchiveView({
                 value={newNoteTitle}
                 onChange={(e) => setNewNoteTitle(e.target.value)}
                 placeholder={t.titlePlaceholder}
-                className="w-full rounded-lg bg-[#181818] border border-[#333333] px-3 py-2 text-xs text-[#f2f2f2] placeholder:text-[#666666] focus:outline-none focus:border-[#28c244]"
+                className="w-full rounded-lg pd-well border px-3 py-2 text-xs text-[#f2f2f2] placeholder:text-[#666666] focus:outline-none focus:border-[#28c244]"
               />
             </div>
 
@@ -253,9 +253,9 @@ export function NotesArchiveView({
         {/* Left: Searchable .txt files list */}
         <aside
           aria-label={t.listAria}
-          className="lg:col-span-4 rounded-xl bg-[#212121] border border-[#2f2f2f] flex flex-col overflow-hidden"
+          className="lg:col-span-4 rounded-xl pd-card border flex flex-col overflow-hidden"
         >
-          <div className="p-3.5 border-b border-[#2b2b2b]">
+          <div className="p-3.5 border-b pd-divider">
             <label htmlFor="notes-search-input" className="sr-only">
               {t.searchAria}
             </label>
@@ -270,7 +270,7 @@ export function NotesArchiveView({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t.searchPlaceholder}
-                className="w-full rounded-lg bg-[#181818] border border-[#2f2f2f] pl-9 pr-3 py-2 text-xs text-[#f2f2f2] placeholder:text-[#666666] focus:outline-none focus:border-[#28c244]"
+                className="w-full rounded-lg pd-well border pl-9 pr-3 py-2 text-xs text-[#f2f2f2] placeholder:text-[#666666] focus:outline-none focus:border-[#28c244]"
               />
             </div>
             <p className="mt-2 text-[11px] text-[#737373] tabular-nums">
@@ -278,7 +278,7 @@ export function NotesArchiveView({
             </p>
           </div>
 
-          <div className="flex-1 overflow-y-auto max-h-[520px] divide-y divide-[#292929]">
+          <div className="flex-1 overflow-y-auto max-h-[520px] divide-y pd-divide-y">
             {filteredNotes.length === 0 ? (
               <div className="p-6 text-center">
                 <FileText
@@ -292,7 +292,7 @@ export function NotesArchiveView({
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    className="mt-3 px-3 py-1.5 rounded-md text-xs font-medium bg-[#2a2a2a] text-[#d4d4d4] hover:text-[#f2f2f2] cursor-pointer"
+                    className="mt-3 px-3 py-1.5 rounded-md text-xs font-medium pd-control border text-[#d4d4d4] hover:text-[#f2f2f2] cursor-pointer"
                   >
                     {t.clearFilter}
                   </button>
@@ -316,10 +316,8 @@ export function NotesArchiveView({
                     key={item.id}
                     type="button"
                     onClick={() => onSelectNoteId(item.id)}
-                    className={[
-                      'w-full text-left px-4 py-3.5 transition-colors cursor-pointer block',
-                      isSelected ? 'bg-[#2a2a2a]' : 'hover:bg-[#262626]',
-                    ].join(' ')}
+                    data-active={isSelected ? 'true' : 'false'}
+                    className="pd-list-row w-full text-left px-4 py-3.5 transition-colors cursor-pointer block"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span

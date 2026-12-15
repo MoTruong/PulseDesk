@@ -6,13 +6,17 @@ import path from 'node:path';
 import {
   applyActivityTick,
   DEFAULT_SETTINGS,
+  findWallpaperFile,
   getLocalDateKey,
   listNoteSummaries,
+  MAX_WALLPAPER_BYTES,
   readJsonFile,
   readNote,
   removeNote,
+  removeWallpaperFile,
   resolveSafeNotePath,
   sanitizeSettings,
+  saveWallpaperFile,
   writeJsonAtomic,
   writeNote,
 } from '../../electron/storage.cjs';
@@ -213,6 +217,11 @@ test('sanitizeSettings clamps out-of-range numbers, rejects invalid language, an
     minimizeToTray: false,
     pauseOnScreenLock: true,
     trackWindowFocus: true,
+    backgroundMode: 'none',
+    backgroundPreset: 'emerald-aurora',
+    backgroundDim: 48,
+    glassOpacity: 56,
+    glassBlur: 16,
   });
   assert.equal('extraInjectedKey' in sanitized, false);
 
@@ -223,6 +232,11 @@ test('sanitizeSettings clamps out-of-range numbers, rejects invalid language, an
       dailyGoalMinutes: 1,
       pauseOnScreenLock: false,
       trackWindowFocus: false,
+      backgroundMode: 'custom',
+      backgroundPreset: 'cyber-forest',
+      backgroundDim: 200,
+      glassOpacity: 5,
+      glassBlur: 999,
     },
     DEFAULT_SETTINGS
   );
@@ -231,4 +245,74 @@ test('sanitizeSettings clamps out-of-range numbers, rejects invalid language, an
   assert.equal(upperClamped.dailyGoalMinutes, 30);
   assert.equal(upperClamped.pauseOnScreenLock, false);
   assert.equal(upperClamped.trackWindowFocus, false);
+  assert.equal(upperClamped.backgroundMode, 'custom');
+  assert.equal(upperClamped.backgroundPreset, 'cyber-forest');
+  assert.equal(upperClamped.backgroundDim, 85);
+  assert.equal(upperClamped.glassOpacity, 25);
+  assert.equal(upperClamped.glassBlur, 32);
+
+  const invalidAppearance = sanitizeSettings(
+    {
+      backgroundMode: 'video',
+      backgroundPreset: 'unknown-preset',
+      backgroundDim: -20,
+      glassOpacity: 999,
+      glassBlur: -4,
+    } as Record<string, unknown>,
+    DEFAULT_SETTINGS
+  );
+  assert.equal(invalidAppearance.backgroundMode, 'none');
+  assert.equal(invalidAppearance.backgroundPreset, 'emerald-aurora');
+  assert.equal(invalidAppearance.backgroundDim, 0);
+  assert.equal(invalidAppearance.glassOpacity, 88);
+  assert.equal(invalidAppearance.glassBlur, 0);
+});
+
+test('saveWallpaperFile, findWallpaperFile, and removeWallpaperFile persist, replace, validate, and clean up safely', () => {
+  const tmpDir = makeTempDir('pulsedesk-wallpaper-');
+
+  try {
+    assert.equal(findWallpaperFile(tmpDir), null);
+
+    const pngBytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+    const savedPng = saveWallpaperFile(tmpDir, pngBytes, 'image/png');
+    assert.equal(savedPng.filename, 'wallpaper.png');
+    assert.equal(savedPng.mimeType, 'image/png');
+    assert.equal(savedPng.sizeBytes, pngBytes.length);
+
+    const foundPng = findWallpaperFile(tmpDir);
+    assert.ok(foundPng);
+    assert.equal(foundPng.filename, 'wallpaper.png');
+    assert.equal(fs.existsSync(path.join(tmpDir, 'wallpaper.png')), true);
+
+    // Replacing with a WebP removes the old PNG so only 1 active wallpaper stays
+    const webpBytes = Buffer.from('RIFFtestWEBP');
+    const savedWebp = saveWallpaperFile(tmpDir, webpBytes, 'image/webp');
+    assert.equal(savedWebp.filename, 'wallpaper.webp');
+    assert.equal(fs.existsSync(path.join(tmpDir, 'wallpaper.png')), false);
+    assert.equal(fs.existsSync(path.join(tmpDir, 'wallpaper.webp')), true);
+
+    const foundWebp = findWallpaperFile(tmpDir);
+    assert.ok(foundWebp);
+    assert.equal(foundWebp.mimeType, 'image/webp');
+
+    assert.throws(
+      () => saveWallpaperFile(tmpDir, Buffer.from('svg'), 'image/svg+xml'),
+      /Unsupported wallpaper image type/
+    );
+    assert.throws(
+      () => saveWallpaperFile(tmpDir, Buffer.alloc(0), 'image/png'),
+      /Empty wallpaper payload/
+    );
+    assert.throws(
+      () => saveWallpaperFile(tmpDir, Buffer.alloc(MAX_WALLPAPER_BYTES + 1), 'image/png'),
+      /exceeds maximum allowed size/
+    );
+
+    const removed = removeWallpaperFile(tmpDir);
+    assert.deepEqual(removed, { deleted: true });
+    assert.equal(findWallpaperFile(tmpDir), null);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });
